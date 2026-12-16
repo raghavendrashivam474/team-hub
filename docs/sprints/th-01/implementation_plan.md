@@ -13,8 +13,8 @@
 | **Phase 1** | Cross-Platform Build Foundation | Bootstrap Gradle 8.11.1 wrapper, `libs.versions.toml`, root and `:composeApp` build scripts for Windows Desktop and Android. | COMPLETED |
 | **Phase 2** | Architecture Foundation | Implement pure Kotlin `Team` domain entity, value objects, validation rules, `TeamRepository` port, `CreateTeamUseCase`, `GetCurrentTeamUseCase`, and unit tests. | COMPLETED |
 | **Phase 3** | Local Persistence | Define `TeamHubDatabase.sq`, implement `SqlDelightTeamRepository`, platform `DatabaseDriverFactory` (Windows JDBC SQLite + Android SQLite), and persistence integration tests. | COMPLETED |
-| **Phase 4** | Team Creation | Implement `WelcomeScreen`, `CreateTeamScreen`, validation feedback, and application state orchestration. | PENDING |
-| **Phase 5** | Team Workspace | Implement `TeamWorkspaceScreen` displaying team identity, description, metadata, and clearly marked future domain placeholders. | PENDING |
+| **Phase 4** | Team Creation | Implement `WelcomeScreen`, `CreateTeamScreen`, validation feedback, and application state orchestration. | COMPLETED |
+| **Phase 5** | Team Workspace | Implement `TeamWorkspaceScreen` displaying team identity, description, metadata, and clearly marked future domain placeholders. | COMPLETED |
 | **Phase 6** | Cross-Platform Verification | Execute unit/persistence tests, build Android Debug APK, verify Windows Desktop and Android launch + restart persistence. | PENDING |
 | **Phase 7** | Sprint Documentation & Review | Complete `architecture_notes.md`, `verification_report.md`, `sprint_completion_report.md`, and `post_completion_report.md`. | PENDING |
 
