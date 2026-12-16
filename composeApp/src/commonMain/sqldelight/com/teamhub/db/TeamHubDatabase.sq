@@ -1,0 +1,24 @@
+CREATE TABLE team_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at_epoch_millis INTEGER NOT NULL
+);
+
+insertTeam:
+INSERT OR REPLACE INTO team_record(
+    id,
+    name,
+    description,
+    created_at_epoch_millis
+) VALUES (?, ?, ?, ?);
+
+selectCurrentTeam:
+SELECT
+    id,
+    name,
+    description,
+    created_at_epoch_millis
+FROM team_record
+ORDER BY created_at_epoch_millis DESC
+LIMIT 1;

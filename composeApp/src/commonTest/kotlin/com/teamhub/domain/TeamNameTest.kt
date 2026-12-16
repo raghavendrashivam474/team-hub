@@ -15,7 +15,7 @@ class TeamNameTest {
     @Test
     fun rejectsWhitespaceOnlyName() {
         assertNull(TeamName.from("   "))
-        assertNull(TeamName.from(" `t`n "))
+        assertNull(TeamName.from("\t\n "))
     }
 
     @Test
