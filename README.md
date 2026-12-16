@@ -1,4 +1,4 @@
-# Team Hub
+﻿# Team Hub
 
 **Beyond projects. A persistent home for teams.**
 
@@ -41,9 +41,14 @@ Technology choices are architectural baselines, subject to validation against ac
 
 ## Project Status
 
-**Status: Product Definition and Engineering Foundation**
+**Current Version:** v-TH-0.2.5 (Multi-Team Workspace Foundation)  
+**Milestones Completed:**
+- **TH-01:** First Manifestation — Team creation lifecycle, domain validation, and local persistence.
+- **TH-02:** Session Continuity & Draft Lifecycle — Session restoration, hybrid autosave coordinator, diff inspection, and non-destructive recovery.
+- **TH-02.5:** Multi-Team Workspace Foundation — Deterministic multi-team coexistence, active workspace switcher, team directory navigation, and in-place identity editing.
 
-Team Hub is currently in its initial planning and foundation stage. The capabilities described above represent the product vision, not implemented features.
+**Upcoming:**
+- **TH-03:** Projects Domain, operational task boards, and team-scoped data isolation.
 
 ## Engineering Philosophy
 
