@@ -1,4 +1,4 @@
-package com.teamhub.testing
+﻿package com.teamhub.testing
 
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
@@ -28,6 +28,26 @@ class FakeTeamRepository : TeamRepository {
     override suspend fun getTeam(): Team? {
         failureOnRead?.let { throw it }
         return storedTeams.lastOrNull()
+    }
+
+    override suspend fun getAllTeams(): List<Team> {
+        failureOnRead?.let { throw it }
+        return storedTeams.sortedBy { it.createdAtEpochMillis }.toList()
+    }
+
+    override suspend fun getTeamById(id: TeamId): Team? {
+        failureOnRead?.let { throw it }
+        return storedTeams.firstOrNull { it.id == id }
+    }
+
+    override suspend fun updateTeam(team: Team) {
+        failureOnWrite?.let { throw it }
+        val index = storedTeams.indexOfFirst { it.id == team.id }
+        if (index != -1) {
+            storedTeams[index] = team
+        } else {
+            storedTeams.add(team)
+        }
     }
 }
 

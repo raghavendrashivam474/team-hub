@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.teamhub.presentation.TeamHubState
 import com.teamhub.presentation.TeamHubViewModel
 import com.teamhub.presentation.screens.CreateTeamScreen
+import com.teamhub.presentation.screens.TeamSelectionScreen
 import com.teamhub.presentation.screens.TeamWorkspaceScreen
 import com.teamhub.presentation.screens.WelcomeScreen
 
@@ -57,9 +58,36 @@ fun App(viewModel: TeamHubViewModel) {
                 )
             }
 
+            is TeamHubState.TeamSelection -> {
+                TeamSelectionScreen(
+                    state = current,
+                    onSelectTeam = viewModel::selectTeam,
+                    onCreateTeamClick = viewModel::openCreateTeam,
+                    onStartEditTeam = viewModel::startEditingTeam,
+                    onEditNameChange = viewModel::onEditNameChanged,
+                    onEditDescriptionChange = viewModel::onEditDescriptionChanged,
+                    onSubmitEdit = viewModel::submitEditTeam,
+                    onDismissEdit = viewModel::dismissEditTeam,
+                )
+            }
+
             is TeamHubState.Workspace -> {
                 TeamWorkspaceScreen(
                     team = current.team,
+                    availableTeams = current.availableTeams,
+                    onSwitchTeam = viewModel::selectTeam,
+                    onOpenTeamSelection = viewModel::openTeamSelection,
+                    onCreateAnotherTeam = viewModel::openCreateTeam,
+                    onStartEditTeam = viewModel::startEditingTeam,
+                    editingTeam = current.editingTeam,
+                    editNameInput = current.editNameInput,
+                    editDescriptionInput = current.editDescriptionInput,
+                    editValidationError = current.editValidationError,
+                    isEditingSubmitting = current.isEditingSubmitting,
+                    onEditNameChange = viewModel::onEditNameChanged,
+                    onEditDescriptionChange = viewModel::onEditDescriptionChanged,
+                    onSubmitEdit = viewModel::submitEditTeam,
+                    onDismissEdit = viewModel::dismissEditTeam,
                 )
             }
 

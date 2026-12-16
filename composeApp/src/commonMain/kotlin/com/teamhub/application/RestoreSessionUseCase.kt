@@ -1,4 +1,4 @@
-package com.teamhub.application
+﻿package com.teamhub.application
 
 import com.teamhub.domain.NavigationDestination
 import com.teamhub.domain.SessionState
@@ -20,8 +20,8 @@ class RestoreSessionUseCase(
     private val teamRepository: TeamRepository,
 ) {
     suspend fun execute(): RestoreSessionResult {
-        val currentTeam: Team? = try {
-            teamRepository.getTeam()
+        val allTeams: List<Team> = try {
+            teamRepository.getAllTeams()
         } catch (failure: TeamPersistenceException) {
             return RestoreSessionResult.Error(failure.message ?: "Failed to read team repository.")
         }
@@ -33,23 +33,26 @@ class RestoreSessionUseCase(
         }
 
         if (savedSession == null) {
-            return if (currentTeam != null) {
-                RestoreSessionResult.Restored(NavigationDestination.WORKSPACE, currentTeam, null)
+            return if (allTeams.isNotEmpty()) {
+                RestoreSessionResult.Restored(NavigationDestination.WORKSPACE, allTeams.last(), null)
             } else {
                 RestoreSessionResult.FirstLaunch
             }
         }
 
-        // Validate destination against committed data
+        val activeTeam = savedSession.activeTeamId?.let { id ->
+            allTeams.firstOrNull { it.id == id }
+        }
+
         return when (savedSession.lastDestination) {
             NavigationDestination.WORKSPACE -> {
-                if (currentTeam != null && (savedSession.activeTeamId == null || savedSession.activeTeamId == currentTeam.id)) {
-                    RestoreSessionResult.Restored(NavigationDestination.WORKSPACE, currentTeam, savedSession.screenContextJson)
-                } else if (currentTeam != null) {
+                if (activeTeam != null) {
+                    RestoreSessionResult.Restored(NavigationDestination.WORKSPACE, activeTeam, savedSession.screenContextJson)
+                } else if (allTeams.isNotEmpty()) {
                     RestoreSessionResult.Fallback(
-                        destination = NavigationDestination.WORKSPACE,
-                        team = currentTeam,
-                        reason = "Saved team ID did not match local team. Restored active local team.",
+                        destination = NavigationDestination.TEAM_SELECTION,
+                        team = null,
+                        reason = "Saved active team ID was not found among available teams. Navigating to team selection.",
                     )
                 } else {
                     RestoreSessionResult.Fallback(
@@ -60,11 +63,18 @@ class RestoreSessionUseCase(
                 }
             }
             NavigationDestination.CREATE_TEAM -> {
-                RestoreSessionResult.Restored(NavigationDestination.CREATE_TEAM, currentTeam, savedSession.screenContextJson)
+                RestoreSessionResult.Restored(NavigationDestination.CREATE_TEAM, activeTeam ?: allTeams.lastOrNull(), savedSession.screenContextJson)
+            }
+            NavigationDestination.TEAM_SELECTION -> {
+                if (allTeams.isEmpty()) {
+                    RestoreSessionResult.Restored(NavigationDestination.WELCOME, null, savedSession.screenContextJson)
+                } else {
+                    RestoreSessionResult.Restored(NavigationDestination.TEAM_SELECTION, activeTeam, savedSession.screenContextJson)
+                }
             }
             NavigationDestination.WELCOME -> {
-                if (currentTeam != null) {
-                    RestoreSessionResult.Restored(NavigationDestination.WORKSPACE, currentTeam, savedSession.screenContextJson)
+                if (allTeams.isNotEmpty()) {
+                    RestoreSessionResult.Restored(NavigationDestination.TEAM_SELECTION, null, savedSession.screenContextJson)
                 } else {
                     RestoreSessionResult.Restored(NavigationDestination.WELCOME, null, savedSession.screenContextJson)
                 }

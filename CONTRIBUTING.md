@@ -6,7 +6,7 @@ Team Hub is being developed as a modular, extensible operating environment for b
 
 ## Current Project Status
 
-Team Hub is currently in its product definition and engineering foundation stage.
+Team Hub is actively progressing through its foundational engineering roadmap (currently at milestone **TH-02.5** / -TH-0.2.5). Core multi-team workspace management, session restoration, draft autosave/recovery, and local SQLite persistence are implemented.
 
 Development workflows, module boundaries, and contribution requirements may evolve as the project matures.
 

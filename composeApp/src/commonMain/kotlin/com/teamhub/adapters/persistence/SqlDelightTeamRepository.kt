@@ -1,4 +1,4 @@
-package com.teamhub.adapters.persistence
+﻿package com.teamhub.adapters.persistence
 
 import com.teamhub.db.TeamHubDatabase
 import com.teamhub.db.Team_record
@@ -58,10 +58,56 @@ class SqlDelightTeamRepository(
         }
     }
 
+    override suspend fun getAllTeams(): List<Team> = withContext(ioDispatcher) {
+        try {
+            database.teamHubDatabaseQueries
+                .selectAllTeams()
+                .executeAsList()
+                .map { it.toDomain() }
+        } catch (cause: TeamPersistenceException) {
+            throw cause
+        } catch (cause: Throwable) {
+            throw TeamPersistenceException(
+                message = "Failed to list teams from local SQLite storage.",
+                cause = cause,
+            )
+        }
+    }
+
+    override suspend fun getTeamById(id: TeamId): Team? = withContext(ioDispatcher) {
+        try {
+            val record = database.teamHubDatabaseQueries
+                .selectTeamById(id.value)
+                .executeAsOneOrNull()
+            record?.toDomain()
+        } catch (cause: TeamPersistenceException) {
+            throw cause
+        } catch (cause: Throwable) {
+            throw TeamPersistenceException(
+                message = "Failed to read team '${id.value}' from local SQLite storage.",
+                cause = cause,
+            )
+        }
+    }
+
+    override suspend fun updateTeam(team: Team) = withContext(ioDispatcher) {
+        try {
+            database.teamHubDatabaseQueries.updateTeam(
+                name = team.name.value,
+                description = team.description?.value,
+                id = team.id.value,
+            )
+        } catch (cause: Throwable) {
+            throw TeamPersistenceException(
+                message = "Failed to update team '${team.id.value}' in local SQLite storage.",
+                cause = cause,
+            )
+        }
+    }
+
     private fun Team_record.toDomain(): Team {
         val validatedName = TeamName.from(name)
             ?: throw TeamPersistenceException("Stored team record '$id' has an invalid blank name.")
-
         return Team(
             id = TeamId(id),
             name = validatedName,

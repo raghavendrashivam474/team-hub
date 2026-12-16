@@ -1,4 +1,4 @@
-CREATE TABLE team_record (
+﻿CREATE TABLE team_record (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     description TEXT,
@@ -22,6 +22,29 @@ SELECT
 FROM team_record
 ORDER BY created_at_epoch_millis DESC
 LIMIT 1;
+
+selectAllTeams:
+SELECT
+    id,
+    name,
+    description,
+    created_at_epoch_millis
+FROM team_record
+ORDER BY created_at_epoch_millis ASC;
+
+selectTeamById:
+SELECT
+    id,
+    name,
+    description,
+    created_at_epoch_millis
+FROM team_record
+WHERE id = ?;
+
+updateTeam:
+UPDATE team_record
+SET name = ?, description = ?
+WHERE id = ?;
 
 CREATE TABLE session_record (
     id TEXT NOT NULL PRIMARY KEY,

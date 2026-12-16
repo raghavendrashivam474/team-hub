@@ -1,4 +1,4 @@
-package com.teamhub.adapters.persistence
+﻿package com.teamhub.adapters.persistence
 
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.teamhub.db.TeamHubDatabase
@@ -29,11 +29,13 @@ class SqlDelightTeamRepositoryTest {
     }
 
     @Test
-    fun emptyDatabaseReturnsNull() = withTempDatabaseFile { dbFile ->
+    fun emptyDatabaseReturnsNullForSingleTeamAndEmptyList() = withTempDatabaseFile { dbFile ->
         val driver = DesktopDatabaseDriverFactory(dbFile).createDriver()
         try {
             val repository = SqlDelightTeamRepository(TeamHubDatabase(driver))
             assertNull(repository.getTeam())
+            assertEquals(0, repository.getAllTeams().size)
+            assertNull(repository.getTeamById(TeamId("unknown")))
         } finally {
             driver.close()
         }
@@ -50,10 +52,8 @@ class SqlDelightTeamRepositoryTest {
                 description = TeamDescription.fromNullable("Core platform builders."),
                 createdAtEpochMillis = 1_735_000_000_000L,
             )
-
             repository.createTeam(expected)
             val restored = repository.getTeam()
-
             assertNotNull(restored)
             assertEquals(expected, restored)
         } finally {
@@ -72,10 +72,8 @@ class SqlDelightTeamRepositoryTest {
                 description = null,
                 createdAtEpochMillis = 1_735_000_123_456L,
             )
-
             repository.createTeam(expected)
             val restored = repository.getTeam()
-
             assertNotNull(restored)
             assertEquals(expected, restored)
             assertNull(restored.description)
@@ -85,30 +83,117 @@ class SqlDelightTeamRepositoryTest {
     }
 
     @Test
-    fun survivesFullDriverCloseAndReopenSimulatingApplicationRestart() = withTempDatabaseFile { dbFile ->
-        val expected = Team(
+    fun supportsMultipleTeamsCoexistingIndependently() = withTempDatabaseFile { dbFile ->
+        val driver = DesktopDatabaseDriverFactory(dbFile).createDriver()
+        try {
+            val repository = SqlDelightTeamRepository(TeamHubDatabase(driver))
+            val teamA = Team(
+                id = TeamId("team-a"),
+                name = TeamName.from("Aryntra Core")!!,
+                description = TeamDescription.fromNullable("Intelligent ecosystem"),
+                createdAtEpochMillis = 1_000L,
+            )
+            val teamB = Team(
+                id = TeamId("team-b"),
+                name = TeamName.from("Apollo Builders")!!,
+                description = TeamDescription.fromNullable("Lunar habitat team"),
+                createdAtEpochMillis = 2_000L,
+            )
+
+            repository.createTeam(teamA)
+            repository.createTeam(teamB)
+
+            val allTeams = repository.getAllTeams()
+            assertEquals(2, allTeams.size)
+            assertEquals(teamA, allTeams[0])
+            assertEquals(teamB, allTeams[1])
+
+            // Retrieve specifically by ID
+            assertEquals(teamA, repository.getTeamById(TeamId("team-a")))
+            assertEquals(teamB, repository.getTeamById(TeamId("team-b")))
+            assertNull(repository.getTeamById(TeamId("team-c")))
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
+    fun updatingOneTeamPreservesIdentityAndDoesNotMutateOtherTeams() = withTempDatabaseFile { dbFile ->
+        val driver = DesktopDatabaseDriverFactory(dbFile).createDriver()
+        try {
+            val repository = SqlDelightTeamRepository(TeamHubDatabase(driver))
+            val teamA = Team(
+                id = TeamId("team-a"),
+                name = TeamName.from("Alpha Guild")!!,
+                description = TeamDescription.fromNullable("Alpha description"),
+                createdAtEpochMillis = 1_000L,
+            )
+            val teamB = Team(
+                id = TeamId("team-b"),
+                name = TeamName.from("Beta Guild")!!,
+                description = TeamDescription.fromNullable("Beta description"),
+                createdAtEpochMillis = 2_000L,
+            )
+
+            repository.createTeam(teamA)
+            repository.createTeam(teamB)
+
+            // Update Team A
+            val updatedTeamA = teamA.copy(
+                name = TeamName.from("Alpha Prime Guild")!!,
+                description = TeamDescription.fromNullable("Updated purpose"),
+            )
+            repository.updateTeam(updatedTeamA)
+
+            // Verify Team A updated
+            val fetchedA = repository.getTeamById(TeamId("team-a"))
+            assertNotNull(fetchedA)
+            assertEquals("Alpha Prime Guild", fetchedA.name.value)
+            assertEquals("Updated purpose", fetchedA.description?.value)
+            assertEquals(1_000L, fetchedA.createdAtEpochMillis)
+
+            // Verify Team B is untouched (Data Isolation)
+            val fetchedB = repository.getTeamById(TeamId("team-b"))
+            assertNotNull(fetchedB)
+            assertEquals(teamB, fetchedB)
+        } finally {
+            driver.close()
+        }
+    }
+
+    @Test
+    fun survivesFullDriverCloseAndReopenSimulatingApplicationRestartWithMultipleTeams() = withTempDatabaseFile { dbFile ->
+        val teamA = Team(
             id = TeamId("team-restart-01"),
-            name = TeamName.from("Enduring Team")!!,
-            description = TeamDescription.fromNullable("Persisted across process restarts."),
+            name = TeamName.from("Enduring Team A")!!,
+            description = TeamDescription.fromNullable("Persisted across restarts."),
             createdAtEpochMillis = 1_735_555_000_000L,
         )
+        val teamB = Team(
+            id = TeamId("team-restart-02"),
+            name = TeamName.from("Enduring Team B")!!,
+            description = null,
+            createdAtEpochMillis = 1_735_556_000_000L,
+        )
 
-        // Session 1: Launch, create team, close driver (application exit)
+        // Session 1: Create teams and close driver
         val firstDriver = DesktopDatabaseDriverFactory(dbFile).createDriver()
         try {
             val firstRepo = SqlDelightTeamRepository(TeamHubDatabase(firstDriver))
-            firstRepo.createTeam(expected)
+            firstRepo.createTeam(teamA)
+            firstRepo.createTeam(teamB)
         } finally {
             firstDriver.close()
         }
 
-        // Session 2: Relaunch against the same SQLite file, restore team
+        // Session 2: Relaunch and restore both
         val secondDriver = DesktopDatabaseDriverFactory(dbFile).createDriver()
         try {
             val secondRepo = SqlDelightTeamRepository(TeamHubDatabase(secondDriver))
-            val restored = secondRepo.getTeam()
-            assertNotNull(restored)
-            assertEquals(expected, restored)
+            val all = secondRepo.getAllTeams()
+            assertEquals(2, all.size)
+            assertEquals(teamA, all[0])
+            assertEquals(teamB, all[1])
         } finally {
             secondDriver.close()
         }
@@ -116,26 +201,29 @@ class SqlDelightTeamRepositoryTest {
 
     @Test
     fun reportsPersistenceLayerFailuresAsTeamPersistenceException() = runTest {
-        // A schema-less in-memory SQLite storage deterministically simulates a
-        // genuine persistence-layer failure (uninitialized or corrupted local
-        // storage). The adapter must surface it as TeamPersistenceException,
-        // never as silent success.
         val driver = JdbcSqliteDriver("jdbc:sqlite::memory:")
         try {
             val repository = SqlDelightTeamRepository(TeamHubDatabase(driver))
-
             val team = Team(
                 id = TeamId("team-err"),
                 name = TeamName.from("Broken")!!,
                 description = null,
                 createdAtEpochMillis = 1_700_000_000_000L,
             )
-
             assertFailsWith<TeamPersistenceException> {
                 repository.createTeam(team)
             }
             assertFailsWith<TeamPersistenceException> {
                 repository.getTeam()
+            }
+            assertFailsWith<TeamPersistenceException> {
+                repository.getAllTeams()
+            }
+            assertFailsWith<TeamPersistenceException> {
+                repository.getTeamById(team.id)
+            }
+            assertFailsWith<TeamPersistenceException> {
+                repository.updateTeam(team)
             }
         } finally {
             driver.close()
