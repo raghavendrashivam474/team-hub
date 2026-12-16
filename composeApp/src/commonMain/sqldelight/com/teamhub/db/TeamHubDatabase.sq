@@ -22,3 +22,132 @@ SELECT
 FROM team_record
 ORDER BY created_at_epoch_millis DESC
 LIMIT 1;
+
+CREATE TABLE session_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    active_team_id TEXT,
+    last_destination TEXT NOT NULL,
+    screen_context_json TEXT,
+    updated_at_epoch_millis INTEGER NOT NULL
+);
+
+insertOrUpdateSession:
+INSERT OR REPLACE INTO session_record(
+    id,
+    active_team_id,
+    last_destination,
+    screen_context_json,
+    updated_at_epoch_millis
+) VALUES (?, ?, ?, ?, ?);
+
+selectCurrentSession:
+SELECT
+    id,
+    active_team_id,
+    last_destination,
+    screen_context_json,
+    updated_at_epoch_millis
+FROM session_record
+WHERE id = 'current_session';
+
+clearSession:
+DELETE FROM session_record
+WHERE id = 'current_session';
+
+CREATE TABLE draft_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    draft_type TEXT NOT NULL,
+    associated_record_id TEXT,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at_epoch_millis INTEGER NOT NULL,
+    updated_at_epoch_millis INTEGER NOT NULL
+);
+
+insertOrUpdateDraft:
+INSERT OR REPLACE INTO draft_record(
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectDraftById:
+SELECT
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM draft_record
+WHERE id = ?;
+
+selectLatestDraftByType:
+SELECT
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM draft_record
+WHERE draft_type = ?
+ORDER BY updated_at_epoch_millis DESC
+LIMIT 1;
+
+selectDraftByAssociatedRecord:
+SELECT
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM draft_record
+WHERE associated_record_id = ?
+ORDER BY updated_at_epoch_millis DESC
+LIMIT 1;
+
+selectAllDrafts:
+SELECT
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM draft_record
+ORDER BY updated_at_epoch_millis DESC;
+
+selectDraftsByType:
+SELECT
+    id,
+    draft_type,
+    associated_record_id,
+    payload_json,
+    status,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM draft_record
+WHERE draft_type = ?
+ORDER BY updated_at_epoch_millis DESC;
+
+deleteDraftById:
+DELETE FROM draft_record
+WHERE id = ?;
+
+deleteDraftsByType:
+DELETE FROM draft_record
+WHERE draft_type = ?;
+
+deleteStaleDrafts:
+DELETE FROM draft_record
+WHERE updated_at_epoch_millis < ?;

@@ -1,0 +1,17 @@
+CREATE TABLE session_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    active_team_id TEXT,
+    last_destination TEXT NOT NULL,
+    screen_context_json TEXT,
+    updated_at_epoch_millis INTEGER NOT NULL
+);
+
+CREATE TABLE draft_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    draft_type TEXT NOT NULL,
+    associated_record_id TEXT,
+    payload_json TEXT NOT NULL,
+    status TEXT NOT NULL,
+    created_at_epoch_millis INTEGER NOT NULL,
+    updated_at_epoch_millis INTEGER NOT NULL
+);
