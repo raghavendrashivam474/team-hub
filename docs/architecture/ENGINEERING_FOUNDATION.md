@@ -276,6 +276,7 @@ Initial ADR subjects:
 - ADR-005: Secondary Systems Language — Rust.
 - ADR-006: Modular Monolith and Hexagonal Architecture.
 - ADR-007: Technology Independence Through Replaceable Boundaries.
+- ADR-008: Multi-Team Workspace Foundation and Storage Architecture.
 
 Each ADR should record context, decision, alternatives, consequences, and status.
 
