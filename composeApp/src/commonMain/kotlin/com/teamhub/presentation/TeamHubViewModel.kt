@@ -1,4 +1,4 @@
-package com.teamhub.presentation
+﻿package com.teamhub.presentation
 
 import com.teamhub.application.CompareDraftResult
 import com.teamhub.application.CompareDraftUseCase
@@ -9,18 +9,28 @@ import com.teamhub.application.DiscardDraftUseCase
 import com.teamhub.application.GetCurrentTeamUseCase
 import com.teamhub.application.GetDraftResult
 import com.teamhub.application.GetDraftUseCase
+import com.teamhub.application.GetTeamByIdResult
+import com.teamhub.application.GetTeamByIdUseCase
+import com.teamhub.application.ListTeamsResult
+import com.teamhub.application.ListTeamsUseCase
 import com.teamhub.application.PurgeStaleDraftsUseCase
 import com.teamhub.application.RestoreSessionResult
 import com.teamhub.application.RestoreSessionUseCase
 import com.teamhub.application.SaveDraftResult
 import com.teamhub.application.SaveDraftUseCase
 import com.teamhub.application.SaveSessionUseCase
+import com.teamhub.application.SwitchActiveTeamResult
+import com.teamhub.application.SwitchActiveTeamUseCase
 import com.teamhub.application.TeamValidationError
+import com.teamhub.application.UpdateTeamResult
+import com.teamhub.application.UpdateTeamUseCase
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
 import com.teamhub.domain.DraftType
 import com.teamhub.domain.NavigationDestination
+import com.teamhub.domain.Team
 import com.teamhub.domain.TeamDraftPayload
+import com.teamhub.domain.TeamId
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -28,12 +38,16 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 
 /**
- * Orchestrates application state transitions, session continuity,
- * hybrid draft autosave, recovery inspection, and cleanup.
+ * Orchestrates application state transitions, multi-team workspace switching,
+ * session continuity, hybrid draft autosave, recovery inspection, and team identity editing.
  */
 class TeamHubViewModel(
     private val createTeamUseCase: CreateTeamUseCase,
     private val getCurrentTeamUseCase: GetCurrentTeamUseCase,
+    private val listTeamsUseCase: ListTeamsUseCase,
+    private val getTeamByIdUseCase: GetTeamByIdUseCase,
+    private val updateTeamUseCase: UpdateTeamUseCase,
+    private val switchActiveTeamUseCase: SwitchActiveTeamUseCase,
     private val saveSessionUseCase: SaveSessionUseCase,
     private val restoreSessionUseCase: RestoreSessionUseCase,
     private val saveDraftUseCase: SaveDraftUseCase,
@@ -76,7 +90,6 @@ class TeamHubViewModel(
     )
 
     init {
-        // Observe autosave status and reflect on CreateTeam state
         scope.launch {
             autosaveCoordinator.status.collect { status ->
                 val current = _state.value as? TeamHubState.CreateTeam ?: return@collect
@@ -94,10 +107,13 @@ class TeamHubViewModel(
                     when (sessionResult.destination) {
                         NavigationDestination.WORKSPACE -> {
                             sessionResult.team?.let { team ->
-                                _state.value = TeamHubState.Workspace(team = team)
+                                loadWorkspace(team)
                             } ?: run {
-                                _state.value = TeamHubState.Welcome
+                                loadTeamSelection()
                             }
+                        }
+                        NavigationDestination.TEAM_SELECTION -> {
+                            loadTeamSelection(activeTeamId = sessionResult.team?.id)
                         }
                         NavigationDestination.CREATE_TEAM -> {
                             loadCreateTeamWithDraftRecovery()
@@ -109,7 +125,9 @@ class TeamHubViewModel(
                 }
                 is RestoreSessionResult.Fallback -> {
                     if (sessionResult.destination == NavigationDestination.WORKSPACE && sessionResult.team != null) {
-                        _state.value = TeamHubState.Workspace(sessionResult.team)
+                        loadWorkspace(sessionResult.team)
+                    } else if (sessionResult.destination == NavigationDestination.TEAM_SELECTION) {
+                        loadTeamSelection()
                     } else {
                         _state.value = TeamHubState.Welcome
                     }
@@ -119,6 +137,58 @@ class TeamHubViewModel(
                 }
                 is RestoreSessionResult.Error -> {
                     _state.value = TeamHubState.Error(sessionResult.cause)
+                }
+            }
+        }
+    }
+
+    private suspend fun loadWorkspace(team: Team) {
+        val allTeams = when (val listResult = listTeamsUseCase.execute()) {
+            is ListTeamsResult.Success -> listResult.teams
+            is ListTeamsResult.PersistenceError -> listOf(team)
+        }
+        _state.value = TeamHubState.Workspace(
+            team = team,
+            availableTeams = allTeams,
+        )
+    }
+
+    fun openTeamSelection() {
+        scope.launch {
+            saveSessionUseCase.execute(NavigationDestination.TEAM_SELECTION)
+            loadTeamSelection()
+        }
+    }
+
+    private suspend fun loadTeamSelection(activeTeamId: TeamId? = null) {
+        when (val outcome = listTeamsUseCase.execute()) {
+            is ListTeamsResult.Success -> {
+                if (outcome.teams.isEmpty()) {
+                    _state.value = TeamHubState.Welcome
+                } else {
+                    _state.value = TeamHubState.TeamSelection(
+                        teams = outcome.teams,
+                        activeTeamId = activeTeamId ?: outcome.teams.firstOrNull()?.id,
+                    )
+                }
+            }
+            is ListTeamsResult.PersistenceError -> {
+                _state.value = TeamHubState.Error(outcome.cause)
+            }
+        }
+    }
+
+    fun selectTeam(teamId: TeamId) {
+        scope.launch {
+            when (val outcome = switchActiveTeamUseCase.execute(teamId)) {
+                is SwitchActiveTeamResult.Success -> {
+                    loadWorkspace(outcome.team)
+                }
+                is SwitchActiveTeamResult.TeamNotFound -> {
+                    loadTeamSelection()
+                }
+                is SwitchActiveTeamResult.PersistenceError -> {
+                    _state.value = TeamHubState.Error(outcome.cause)
                 }
             }
         }
@@ -136,7 +206,6 @@ class TeamHubViewModel(
             is GetDraftResult.Found -> draftOutcome.draft
             else -> null
         }
-
         if (existingDraft != null) {
             val payload = TeamDraftPayload.fromJson(existingDraft.payloadJson)
             currentDraftId = existingDraft.id
@@ -159,8 +228,17 @@ class TeamHubViewModel(
     fun cancelCreateTeam() {
         scope.launch {
             autosaveCoordinator.flush()
-            saveSessionUseCase.execute(NavigationDestination.WELCOME)
-            restoreInitialState()
+            val allTeams = when (val outcome = listTeamsUseCase.execute()) {
+                is ListTeamsResult.Success -> outcome.teams
+                else -> emptyList()
+            }
+            if (allTeams.isNotEmpty()) {
+                saveSessionUseCase.execute(NavigationDestination.TEAM_SELECTION)
+                loadTeamSelection()
+            } else {
+                saveSessionUseCase.execute(NavigationDestination.WELCOME)
+                _state.value = TeamHubState.Welcome
+            }
         }
     }
 
@@ -244,22 +322,18 @@ class TeamHubViewModel(
             )
             return
         }
-
         _state.value = current.copy(isSubmitting = true, validationError = null, errorMessage = null)
         scope.launch {
             when (val outcome = createTeamUseCase.execute(current.nameInput, current.descriptionInput)) {
                 is CreateTeamResult.Success -> {
-                    // Clean up team creation draft upon successful commitment
                     discardDraftUseCase.discardByType(DraftType.TEAM_CREATION)
                     currentDraftId = null
                     autosaveCoordinator.reset()
-
-                    // Save session pointing to workspace
                     saveSessionUseCase.execute(
                         destination = NavigationDestination.WORKSPACE,
                         activeTeamId = outcome.team.id,
                     )
-                    _state.value = TeamHubState.Workspace(outcome.team)
+                    loadWorkspace(outcome.team)
                 }
                 is CreateTeamResult.ValidationError -> {
                     val message = when (outcome.error) {
@@ -271,6 +345,115 @@ class TeamHubViewModel(
                     _state.value = current.copy(isSubmitting = false, errorMessage = outcome.cause)
                 }
             }
+        }
+    }
+
+    // Team Identity Editing Operations
+    fun startEditingTeam(team: Team) {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> {
+                _state.value = current.copy(
+                    editingTeam = team,
+                    editNameInput = team.name.value,
+                    editDescriptionInput = team.description?.value ?: "",
+                    editValidationError = null,
+                    isEditingSubmitting = false,
+                )
+            }
+            is TeamHubState.Workspace -> {
+                _state.value = current.copy(
+                    editingTeam = team,
+                    editNameInput = team.name.value,
+                    editDescriptionInput = team.description?.value ?: "",
+                    editValidationError = null,
+                    isEditingSubmitting = false,
+                )
+            }
+            else -> Unit
+        }
+    }
+
+    fun onEditNameChanged(newName: String) {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> _state.value = current.copy(editNameInput = newName, editValidationError = null)
+            is TeamHubState.Workspace -> _state.value = current.copy(editNameInput = newName, editValidationError = null)
+            else -> Unit
+        }
+    }
+
+    fun onEditDescriptionChanged(newDesc: String) {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> _state.value = current.copy(editDescriptionInput = newDesc)
+            is TeamHubState.Workspace -> _state.value = current.copy(editDescriptionInput = newDesc)
+            else -> Unit
+        }
+    }
+
+    fun dismissEditTeam() {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> _state.value = current.copy(editingTeam = null)
+            is TeamHubState.Workspace -> _state.value = current.copy(editingTeam = null)
+            else -> Unit
+        }
+    }
+
+    fun submitEditTeam() {
+        val (editingTeam, nameInput, descInput) = when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> Triple(current.editingTeam, current.editNameInput, current.editDescriptionInput)
+            is TeamHubState.Workspace -> Triple(current.editingTeam, current.editNameInput, current.editDescriptionInput)
+            else -> Triple(null, "", "")
+        } ?: return
+
+        if (editingTeam == null) return
+        if (nameInput.trim().isEmpty()) {
+            when (val current = _state.value) {
+                is TeamHubState.TeamSelection -> _state.value = current.copy(editValidationError = "Team name cannot be blank.")
+                is TeamHubState.Workspace -> _state.value = current.copy(editValidationError = "Team name cannot be blank.")
+                else -> Unit
+            }
+            return
+        }
+
+        setEditingSubmitting(true)
+        scope.launch {
+            when (val outcome = updateTeamUseCase.execute(editingTeam.id, nameInput, descInput)) {
+                is UpdateTeamResult.Success -> {
+                    when (val current = _state.value) {
+                        is TeamHubState.Workspace -> {
+                            loadWorkspace(outcome.updatedTeam)
+                        }
+                        is TeamHubState.TeamSelection -> {
+                            loadTeamSelection(activeTeamId = current.activeTeamId)
+                        }
+                        else -> Unit
+                    }
+                }
+                is UpdateTeamResult.ValidationError -> {
+                    setEditingError("Team name cannot be blank.")
+                }
+                is UpdateTeamResult.NotFound -> {
+                    setEditingError("Team not found.")
+                }
+                is UpdateTeamResult.PersistenceError -> {
+                    setEditingError(outcome.cause)
+                }
+            }
+        }
+    }
+
+    private fun setEditingSubmitting(submitting: Boolean) {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> _state.value = current.copy(isEditingSubmitting = submitting)
+            is TeamHubState.Workspace -> _state.value = current.copy(isEditingSubmitting = submitting)
+            else -> Unit
+        }
+    }
+
+    private fun setEditingError(error: String) {
+        when (val current = _state.value) {
+            is TeamHubState.TeamSelection -> _state.value = current.copy(isEditingSubmitting = false, editValidationError = error)
+            is TeamHubState.Workspace -> _state.value = current.copy(isEditingSubmitting = false, editValidationError = error)
+            else -> Unit
         }
     }
 

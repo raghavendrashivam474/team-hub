@@ -15,10 +15,14 @@ import com.teamhub.application.CreateTeamUseCase
 import com.teamhub.application.DiscardDraftUseCase
 import com.teamhub.application.GetCurrentTeamUseCase
 import com.teamhub.application.GetDraftUseCase
+import com.teamhub.application.GetTeamByIdUseCase
+import com.teamhub.application.ListTeamsUseCase
 import com.teamhub.application.PurgeStaleDraftsUseCase
 import com.teamhub.application.RestoreSessionUseCase
 import com.teamhub.application.SaveDraftUseCase
 import com.teamhub.application.SaveSessionUseCase
+import com.teamhub.application.SwitchActiveTeamUseCase
+import com.teamhub.application.UpdateTeamUseCase
 import com.teamhub.db.TeamHubDatabase
 import com.teamhub.presentation.TeamHubViewModel
 
@@ -38,6 +42,10 @@ class MainActivity : ComponentActivity() {
 
         val createTeamUseCase = CreateTeamUseCase(teamRepository, idGenerator, timeProvider)
         val getCurrentTeamUseCase = GetCurrentTeamUseCase(teamRepository)
+        val listTeamsUseCase = ListTeamsUseCase(teamRepository)
+        val getTeamByIdUseCase = GetTeamByIdUseCase(teamRepository)
+        val updateTeamUseCase = UpdateTeamUseCase(teamRepository)
+        val switchActiveTeamUseCase = SwitchActiveTeamUseCase(teamRepository, sessionRepository, timeProvider)
         val saveSessionUseCase = SaveSessionUseCase(sessionRepository, timeProvider)
         val restoreSessionUseCase = RestoreSessionUseCase(sessionRepository, teamRepository)
         val saveDraftUseCase = SaveDraftUseCase(draftRepository, idGenerator, timeProvider)
@@ -49,6 +57,10 @@ class MainActivity : ComponentActivity() {
         viewModel = TeamHubViewModel(
             createTeamUseCase = createTeamUseCase,
             getCurrentTeamUseCase = getCurrentTeamUseCase,
+            listTeamsUseCase = listTeamsUseCase,
+            getTeamByIdUseCase = getTeamByIdUseCase,
+            updateTeamUseCase = updateTeamUseCase,
+            switchActiveTeamUseCase = switchActiveTeamUseCase,
             saveSessionUseCase = saveSessionUseCase,
             restoreSessionUseCase = restoreSessionUseCase,
             saveDraftUseCase = saveDraftUseCase,

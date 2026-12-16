@@ -5,10 +5,14 @@ import com.teamhub.application.CreateTeamUseCase
 import com.teamhub.application.DiscardDraftUseCase
 import com.teamhub.application.GetCurrentTeamUseCase
 import com.teamhub.application.GetDraftUseCase
+import com.teamhub.application.GetTeamByIdUseCase
+import com.teamhub.application.ListTeamsUseCase
 import com.teamhub.application.PurgeStaleDraftsUseCase
 import com.teamhub.application.RestoreSessionUseCase
 import com.teamhub.application.SaveDraftUseCase
 import com.teamhub.application.SaveSessionUseCase
+import com.teamhub.application.SwitchActiveTeamUseCase
+import com.teamhub.application.UpdateTeamUseCase
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
 import com.teamhub.domain.DraftMetadata
@@ -17,6 +21,7 @@ import com.teamhub.domain.DraftType
 import com.teamhub.domain.NavigationDestination
 import com.teamhub.domain.SessionState
 import com.teamhub.domain.Team
+import com.teamhub.domain.TeamDescription
 import com.teamhub.domain.TeamDraftPayload
 import com.teamhub.domain.TeamId
 import com.teamhub.domain.TeamName
@@ -49,6 +54,10 @@ class TeamHubViewModelTest {
 
     private val createTeamUseCase = CreateTeamUseCase(teamRepository, idGen, timeProvider)
     private val getCurrentTeamUseCase = GetCurrentTeamUseCase(teamRepository)
+    private val listTeamsUseCase = ListTeamsUseCase(teamRepository)
+    private val getTeamByIdUseCase = GetTeamByIdUseCase(teamRepository)
+    private val updateTeamUseCase = UpdateTeamUseCase(teamRepository)
+    private val switchActiveTeamUseCase = SwitchActiveTeamUseCase(teamRepository, sessionRepository, timeProvider)
     private val saveSessionUseCase = SaveSessionUseCase(sessionRepository, timeProvider)
     private val restoreSessionUseCase = RestoreSessionUseCase(sessionRepository, teamRepository)
     private val saveDraftUseCase = SaveDraftUseCase(draftRepository, idGen, timeProvider)
@@ -61,6 +70,10 @@ class TeamHubViewModelTest {
         return TeamHubViewModel(
             createTeamUseCase = createTeamUseCase,
             getCurrentTeamUseCase = getCurrentTeamUseCase,
+            listTeamsUseCase = listTeamsUseCase,
+            getTeamByIdUseCase = getTeamByIdUseCase,
+            updateTeamUseCase = updateTeamUseCase,
+            switchActiveTeamUseCase = switchActiveTeamUseCase,
             saveSessionUseCase = saveSessionUseCase,
             restoreSessionUseCase = restoreSessionUseCase,
             saveDraftUseCase = saveDraftUseCase,
@@ -109,10 +122,11 @@ class TeamHubViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         val workspaceState = assertIs<TeamHubState.Workspace>(vm.state.value)
         assertEquals("Existing Crew", workspaceState.team.name.value)
+        assertEquals(1, workspaceState.availableTeams.size)
     }
 
     @Test
-    fun fallbackToWelcomeWhenSessionPointsToWorkspaceButTeamWasDeleted() = runTest {
+    fun fallbackToWelcomeWhenSessionPointsToWorkspaceButTeamWasDeletedAndNoOtherTeamsExist() = runTest {
         sessionRepository.saveSession(
             SessionState(
                 activeTeamId = TeamId("non-existent-team"),
@@ -127,6 +141,101 @@ class TeamHubViewModelTest {
 
         testDispatcher.scheduler.advanceUntilIdle()
         assertEquals(TeamHubState.Welcome, vm.state.value)
+    }
+
+    @Test
+    fun switchingActiveTeamUpdatesActiveWorkspaceAndSavesSession() = runTest {
+        val teamA = Team(
+            id = TeamId("team-a"),
+            name = TeamName.from("Team Alpha")!!,
+            description = null,
+            createdAtEpochMillis = 1_000L,
+        )
+        val teamB = Team(
+            id = TeamId("team-b"),
+            name = TeamName.from("Team Beta")!!,
+            description = null,
+            createdAtEpochMillis = 2_000L,
+        )
+        teamRepository.storedTeams.addAll(listOf(teamA, teamB))
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(testDispatcher)
+        val vm = createViewModel(scope)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Select Team B
+        vm.selectTeam(teamB.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val workspaceState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals("Team Beta", workspaceState.team.name.value)
+        assertEquals(2, workspaceState.availableTeams.size)
+
+        val savedSession = sessionRepository.getSession()
+        assertNotNull(savedSession)
+        assertEquals(teamB.id, savedSession.activeTeamId)
+        assertEquals(NavigationDestination.WORKSPACE, savedSession.lastDestination)
+    }
+
+    @Test
+    fun openingTeamSelectionShowsAllAvailableTeams() = runTest {
+        val teamA = Team(
+            id = TeamId("team-a"),
+            name = TeamName.from("Team Alpha")!!,
+            description = null,
+            createdAtEpochMillis = 1_000L,
+        )
+        val teamB = Team(
+            id = TeamId("team-b"),
+            name = TeamName.from("Team Beta")!!,
+            description = null,
+            createdAtEpochMillis = 2_000L,
+        )
+        teamRepository.storedTeams.addAll(listOf(teamA, teamB))
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(testDispatcher)
+        val vm = createViewModel(scope)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.openTeamSelection()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val selectionState = assertIs<TeamHubState.TeamSelection>(vm.state.value)
+        assertEquals(2, selectionState.teams.size)
+    }
+
+    @Test
+    fun editingTeamIdentityUpdatesPersistedRecordAndReflectsInWorkspace() = runTest {
+        val teamA = Team(
+            id = TeamId("team-a"),
+            name = TeamName.from("Original Name")!!,
+            description = TeamDescription.fromNullable("Original Desc"),
+            createdAtEpochMillis = 1_000L,
+        )
+        teamRepository.storedTeams.add(teamA)
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(testDispatcher)
+        val vm = createViewModel(scope)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.selectTeam(teamA.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // Start editing
+        vm.startEditingTeam(teamA)
+        vm.onEditNameChanged("Renamed Alpha")
+        vm.onEditDescriptionChanged("Updated description")
+        vm.submitEditTeam()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val workspaceState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals("Renamed Alpha", workspaceState.team.name.value)
+        assertEquals("Updated description", workspaceState.team.description?.value)
+        assertEquals(teamA.id, workspaceState.team.id)
+        assertEquals(1_000L, workspaceState.team.createdAtEpochMillis)
     }
 
     @Test
@@ -152,8 +261,8 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -171,15 +280,14 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.onNameChanged("Alpha Builders")
         vm.onDescriptionChanged("Building lasting systems.")
 
-        // Advance debounce to trigger autosave draft
         testDispatcher.scheduler.advanceTimeBy(1_000L)
 
         vm.submitCreateTeam()
@@ -190,11 +298,9 @@ class TeamHubViewModelTest {
         assertEquals("Building lasting systems.", workspaceState.team.description?.value)
         assertEquals(1, teamRepository.storedTeams.size)
 
-        // Draft should be cleaned up
         val remainingDrafts = draftRepository.listDrafts()
         assertEquals(0, remainingDrafts.size)
 
-        // Session should be saved with workspace destination
         val savedSession = sessionRepository.getSession()
         assertNotNull(savedSession)
         assertEquals(NavigationDestination.WORKSPACE, savedSession.lastDestination)
@@ -205,17 +311,17 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
         vm.onNameChanged("In-Progress Name")
         testDispatcher.scheduler.runCurrent()
+
         var createTeamState = assertIs<TeamHubState.CreateTeam>(vm.state.value)
         assertEquals(SaveStatus.UnsavedChanges, createTeamState.saveStatus)
 
-        // Advance past 800ms debounce
         testDispatcher.scheduler.advanceTimeBy(900L)
         testDispatcher.scheduler.runCurrent()
 
@@ -246,8 +352,8 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -276,8 +382,8 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -307,8 +413,8 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -339,8 +445,8 @@ class TeamHubViewModelTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val scope = TestScope(testDispatcher)
         val vm = createViewModel(scope)
-
         testDispatcher.scheduler.advanceUntilIdle()
+
         vm.openCreateTeam()
         testDispatcher.scheduler.advanceUntilIdle()
 
@@ -356,4 +462,3 @@ class TeamHubViewModelTest {
         assertNull(closedState.inspectionComparison)
     }
 }
-
