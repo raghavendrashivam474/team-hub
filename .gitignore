@@ -34,3 +34,6 @@ local.properties
 *.iml
 *.apk
 *.aab
+
+# Gradle wrapper jar must be committed (exception to the *.jar rule above)
+!gradle/wrapper/gradle-wrapper.jar
