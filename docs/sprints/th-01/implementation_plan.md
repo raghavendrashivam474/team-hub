@@ -10,8 +10,8 @@
 | Phase | Workstream | Description | Status |
 |---|---|---|---|
 | **Phase 0** | Repository Inspection & Safety | Verify `main` at `fbd77f8` (`v0.0`), audit S0 files, inspect JDK 21 & Android SDK, establish feature branch and sprint specification. | COMPLETED |
-| **Phase 1** | Cross-Platform Build Foundation | Bootstrap Gradle 8.11.1 wrapper, `libs.versions.toml`, root and `:composeApp` build scripts for Windows Desktop and Android. | PENDING |
-| **Phase 2** | Architecture Foundation | Implement pure Kotlin `Team` domain entity, value objects, validation rules, `TeamRepository` port, `CreateTeamUseCase`, `GetCurrentTeamUseCase`, and unit tests. | PENDING |
+| **Phase 1** | Cross-Platform Build Foundation | Bootstrap Gradle 8.11.1 wrapper, `libs.versions.toml`, root and `:composeApp` build scripts for Windows Desktop and Android. | COMPLETED |
+| **Phase 2** | Architecture Foundation | Implement pure Kotlin `Team` domain entity, value objects, validation rules, `TeamRepository` port, `CreateTeamUseCase`, `GetCurrentTeamUseCase`, and unit tests. | COMPLETED |
 | **Phase 3** | Local Persistence | Define `TeamHubDatabase.sq`, implement `SqlDelightTeamRepository`, platform `DatabaseDriverFactory` (Windows JDBC SQLite + Android SQLite), and persistence integration tests. | PENDING |
 | **Phase 4** | Team Creation | Implement `WelcomeScreen`, `CreateTeamScreen`, validation feedback, and application state orchestration. | PENDING |
 | **Phase 5** | Team Workspace | Implement `TeamWorkspaceScreen` displaying team identity, description, metadata, and clearly marked future domain placeholders. | PENDING |
