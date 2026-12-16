@@ -1,4 +1,4 @@
-package com.teamhub.application
+﻿package com.teamhub.application
 
 import com.teamhub.domain.NavigationDestination
 import com.teamhub.domain.SessionState
@@ -20,11 +20,18 @@ class RestoreSessionUseCaseTest {
     private val teamRepo = FakeTeamRepository()
     private val useCase = RestoreSessionUseCase(sessionRepo, teamRepo)
 
-    private val sampleTeam = Team(
+    private val sampleTeamA = Team(
         id = TeamId("team-001"),
         name = TeamName.from("Aryntra")!!,
         description = TeamDescription.fromNullable("A smart ecosystem"),
         createdAtEpochMillis = 1_000L,
+    )
+
+    private val sampleTeamB = Team(
+        id = TeamId("team-002"),
+        name = TeamName.from("Vanguard")!!,
+        description = TeamDescription.fromNullable("Core platform engineering"),
+        createdAtEpochMillis = 2_000L,
     )
 
     @Test
@@ -35,20 +42,22 @@ class RestoreSessionUseCaseTest {
 
     @Test
     fun existingTeamWithNoSessionRestoresWorkspace() = runTest {
-        teamRepo.createTeam(sampleTeam)
+        teamRepo.createTeam(sampleTeamA)
+
         val result = useCase.execute()
 
         val restored = assertIs<RestoreSessionResult.Restored>(result)
         assertEquals(NavigationDestination.WORKSPACE, restored.destination)
-        assertEquals(sampleTeam, restored.team)
+        assertEquals(sampleTeamA, restored.team)
     }
 
     @Test
     fun restoresSavedWorkspaceSessionWhenTeamMatches() = runTest {
-        teamRepo.createTeam(sampleTeam)
+        teamRepo.createTeam(sampleTeamA)
+        teamRepo.createTeam(sampleTeamB)
         sessionRepo.saveSession(
             SessionState(
-                activeTeamId = sampleTeam.id,
+                activeTeamId = sampleTeamB.id,
                 lastDestination = NavigationDestination.WORKSPACE,
                 screenContextJson = """{"view":"overview"}""",
                 updatedAtEpochMillis = 2_000L,
@@ -56,9 +65,10 @@ class RestoreSessionUseCaseTest {
         )
 
         val result = useCase.execute()
+
         val restored = assertIs<RestoreSessionResult.Restored>(result)
         assertEquals(NavigationDestination.WORKSPACE, restored.destination)
-        assertEquals(sampleTeam, restored.team)
+        assertEquals(sampleTeamB, restored.team)
         assertEquals("""{"view":"overview"}""", restored.screenContextJson)
     }
 
@@ -73,9 +83,27 @@ class RestoreSessionUseCaseTest {
         )
 
         val result = useCase.execute()
+
         val fallback = assertIs<RestoreSessionResult.Fallback>(result)
         assertEquals(NavigationDestination.WELCOME, fallback.destination)
         assertNull(fallback.team)
+    }
+
+    @Test
+    fun fallsBackToTeamSelectionWhenSavedActiveTeamWasDeletedButOtherTeamsExist() = runTest {
+        teamRepo.createTeam(sampleTeamA)
+        sessionRepo.saveSession(
+            SessionState(
+                activeTeamId = TeamId("team-missing"),
+                lastDestination = NavigationDestination.WORKSPACE,
+                updatedAtEpochMillis = 2_000L,
+            )
+        )
+
+        val result = useCase.execute()
+
+        val fallback = assertIs<RestoreSessionResult.Fallback>(result)
+        assertEquals(NavigationDestination.TEAM_SELECTION, fallback.destination)
     }
 
     @Test
@@ -89,7 +117,25 @@ class RestoreSessionUseCaseTest {
         )
 
         val result = useCase.execute()
+
         val restored = assertIs<RestoreSessionResult.Restored>(result)
         assertEquals(NavigationDestination.CREATE_TEAM, restored.destination)
+    }
+
+    @Test
+    fun restoresTeamSelectionDestinationWhenTeamsExist() = runTest {
+        teamRepo.createTeam(sampleTeamA)
+        sessionRepo.saveSession(
+            SessionState(
+                activeTeamId = sampleTeamA.id,
+                lastDestination = NavigationDestination.TEAM_SELECTION,
+                updatedAtEpochMillis = 2_000L,
+            )
+        )
+
+        val result = useCase.execute()
+
+        val restored = assertIs<RestoreSessionResult.Restored>(result)
+        assertEquals(NavigationDestination.TEAM_SELECTION, restored.destination)
     }
 }
