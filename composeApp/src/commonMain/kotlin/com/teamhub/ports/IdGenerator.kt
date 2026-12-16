@@ -1,12 +1,12 @@
 package com.teamhub.ports
 
+import com.teamhub.domain.DraftId
 import com.teamhub.domain.TeamId
 
 /**
- * Port for minting unique Team identities.
- * Kept behind an interface so tests are deterministic and the
- * generation strategy remains replaceable.
+ * Port for minting unique domain and draft identities.
  */
 interface IdGenerator {
     fun newTeamId(): TeamId
+    fun newDraftId(): DraftId
 }
