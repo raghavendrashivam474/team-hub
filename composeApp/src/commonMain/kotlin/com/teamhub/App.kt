@@ -1,4 +1,4 @@
-package com.teamhub
+﻿package com.teamhub
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,11 +36,13 @@ fun App(viewModel: TeamHubViewModel) {
                     }
                 }
             }
+
             is TeamHubState.Welcome -> {
                 WelcomeScreen(
                     onCreateTeamClick = viewModel::openCreateTeam,
                 )
             }
+
             is TeamHubState.CreateTeam -> {
                 CreateTeamScreen(
                     state = current,
@@ -48,13 +50,19 @@ fun App(viewModel: TeamHubViewModel) {
                     onDescriptionChange = viewModel::onDescriptionChanged,
                     onSubmit = viewModel::submitCreateTeam,
                     onCancel = viewModel::cancelCreateTeam,
+                    onAcceptRecovery = viewModel::acceptRecoveredDraft,
+                    onDiscardRecovery = viewModel::discardRecoveredDraft,
+                    onInspectDiff = viewModel::inspectDraftDifferences,
+                    onCloseDiffDialog = viewModel::dismissInspectionDialog,
                 )
             }
+
             is TeamHubState.Workspace -> {
                 TeamWorkspaceScreen(
                     team = current.team,
                 )
             }
+
             is TeamHubState.Error -> {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
