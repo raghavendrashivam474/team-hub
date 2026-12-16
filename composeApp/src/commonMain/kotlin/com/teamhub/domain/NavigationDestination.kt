@@ -1,4 +1,4 @@
-package com.teamhub.domain
+﻿package com.teamhub.domain
 
 /**
  * Meaningful top-level application navigation destinations.
@@ -9,6 +9,7 @@ package com.teamhub.domain
 enum class NavigationDestination {
     WELCOME,
     CREATE_TEAM,
+    TEAM_SELECTION,
     WORKSPACE;
 
     companion object {
