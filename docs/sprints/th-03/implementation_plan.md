@@ -20,7 +20,7 @@
 
 ## Phase 4 — Application Layer Use Cases (In Progress)
 - [x] Chunk 1: Implement `CreateProjectUseCase` with authoritative active-team context and unit tests
-- [ ] Chunk 2: Implement `ListProjectsUseCase` (active & archived scoped query) and unit tests
+- [x] Chunk 2: Implement `ListProjectsUseCase` (active & archived scoped query) and unit tests
 - [ ] Chunk 3: Implement `GetProjectByIdUseCase` (cross-team isolation validation) and unit tests
 - [ ] Chunk 4: Implement `UpdateProjectUseCase`, `ArchiveProjectUseCase`, `RestoreProjectUseCase` and unit tests
 
