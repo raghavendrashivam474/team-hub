@@ -5,24 +5,24 @@
 - [x] Author sprint specification, architecture notes, and implementation plan
 - [x] Commit documentation baseline
 
-## Phase 2 — Domain Layer Foundation
-- [ ] Implement `ProjectId`, `ProjectName`, `ProjectDescription`, `ProjectStatus`, `Project`
-- [ ] Update `IdGenerator` port and implementations (`UuidIdGenerator`, `FakeIdGenerator`)
-- [ ] Declare `ProjectRepository` port and `ProjectPersistenceException`
-- [ ] Unit tests for domain entities, invariants, and lifecycle transitions
+## Phase 2 — Domain Layer Foundation (Complete)
+- [x] Implement `ProjectId`, `ProjectName`, `ProjectDescription`, `ProjectStatus`, `Project`
+- [x] Update `IdGenerator` port and implementations (`UuidIdGenerator`, `FakeIdGenerator`)
+- [x] Declare `ProjectRepository` port and `ProjectPersistenceException`
+- [x] Unit tests for domain entities, invariants, and lifecycle transitions
 
-## Phase 3 — Persistence Layer Foundation
-- [ ] Create `2.sqm` SQLDelight migration script for schema v3
-- [ ] Append project table and scoped queries to `TeamHubDatabase.sq`
-- [ ] Enable explicit SQLite foreign key enforcement in Desktop and Android driver factories
-- [ ] Implement `SqlDelightProjectRepository` with `Dispatchers.IO` and exception wrapping
-- [ ] Integration tests: CRUD, two-team isolation, foreign key enforcement, v1->v2->v3 & v2->v3 migrations
+## Phase 3 — Persistence Layer Foundation (Complete)
+- [x] Create `2.sqm` SQLDelight migration script for schema v3
+- [x] Append project table and scoped queries to `TeamHubDatabase.sq`
+- [x] Enable explicit SQLite foreign key enforcement in Desktop and Android driver factories
+- [x] Implement `SqlDelightProjectRepository` with `Dispatchers.IO` and exception wrapping
+- [x] Integration tests: CRUD, two-team isolation, foreign key enforcement, v1->v2->v3 & v2->v3 migrations
 
-## Phase 4 — Application Layer Use Cases
-- [ ] Implement active team context resolver
-- [ ] Implement `CreateProjectUseCase`, `ListProjectsUseCase`, `GetProjectByIdUseCase`
-- [ ] Implement `UpdateProjectUseCase`, `ArchiveProjectUseCase`, `RestoreProjectUseCase`
-- [ ] Application use-case tests covering all result variants and isolation boundaries
+## Phase 4 — Application Layer Use Cases (In Progress)
+- [x] Chunk 1: Implement `CreateProjectUseCase` with authoritative active-team context and unit tests
+- [ ] Chunk 2: Implement `ListProjectsUseCase` (active & archived scoped query) and unit tests
+- [ ] Chunk 3: Implement `GetProjectByIdUseCase` (cross-team isolation validation) and unit tests
+- [ ] Chunk 4: Implement `UpdateProjectUseCase`, `ArchiveProjectUseCase`, `RestoreProjectUseCase` and unit tests
 
 ## Phase 5 — Presentation & Workspace Integration
 - [ ] Declare `WorkspaceRoute` and update `TeamHubState.Workspace`
