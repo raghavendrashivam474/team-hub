@@ -11,22 +11,29 @@ import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import com.teamhub.adapters.persistence.DesktopDatabaseDriverFactory
 import com.teamhub.adapters.persistence.SqlDelightDraftRepository
+import com.teamhub.adapters.persistence.SqlDelightProjectRepository
 import com.teamhub.adapters.persistence.SqlDelightSessionRepository
 import com.teamhub.adapters.persistence.SqlDelightTeamRepository
 import com.teamhub.adapters.system.SystemTimeProvider
 import com.teamhub.adapters.system.UuidIdGenerator
+import com.teamhub.application.ArchiveProjectUseCase
 import com.teamhub.application.CompareDraftUseCase
+import com.teamhub.application.CreateProjectUseCase
 import com.teamhub.application.CreateTeamUseCase
 import com.teamhub.application.DiscardDraftUseCase
 import com.teamhub.application.GetCurrentTeamUseCase
 import com.teamhub.application.GetDraftUseCase
+import com.teamhub.application.GetProjectByIdUseCase
 import com.teamhub.application.GetTeamByIdUseCase
+import com.teamhub.application.ListProjectsUseCase
 import com.teamhub.application.ListTeamsUseCase
 import com.teamhub.application.PurgeStaleDraftsUseCase
+import com.teamhub.application.RestoreProjectUseCase
 import com.teamhub.application.RestoreSessionUseCase
 import com.teamhub.application.SaveDraftUseCase
 import com.teamhub.application.SaveSessionUseCase
 import com.teamhub.application.SwitchActiveTeamUseCase
+import com.teamhub.application.UpdateProjectUseCase
 import com.teamhub.application.UpdateTeamUseCase
 import com.teamhub.db.TeamHubDatabase
 import com.teamhub.presentation.TeamHubViewModel
@@ -37,13 +44,13 @@ fun main() = application {
         position = WindowPosition.Aligned(Alignment.Center),
     )
     val coroutineScope = rememberCoroutineScope()
-
     val viewModel = remember {
         val driver = DesktopDatabaseDriverFactory().createDriver()
         val database = TeamHubDatabase(driver)
         val teamRepository = SqlDelightTeamRepository(database)
         val sessionRepository = SqlDelightSessionRepository(database)
         val draftRepository = SqlDelightDraftRepository(database)
+        val projectRepository = SqlDelightProjectRepository(database)
         val idGenerator = UuidIdGenerator()
         val timeProvider = SystemTimeProvider()
 
@@ -61,6 +68,13 @@ fun main() = application {
         val compareDraftUseCase = CompareDraftUseCase(teamRepository)
         val purgeStaleDraftsUseCase = PurgeStaleDraftsUseCase(draftRepository, timeProvider)
 
+        val createProjectUseCase = CreateProjectUseCase(sessionRepository, teamRepository, projectRepository, idGenerator, timeProvider)
+        val listProjectsUseCase = ListProjectsUseCase(sessionRepository, teamRepository, projectRepository)
+        val getProjectByIdUseCase = GetProjectByIdUseCase(sessionRepository, teamRepository, projectRepository)
+        val updateProjectUseCase = UpdateProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
+        val archiveProjectUseCase = ArchiveProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
+        val restoreProjectUseCase = RestoreProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
+
         TeamHubViewModel(
             createTeamUseCase = createTeamUseCase,
             getCurrentTeamUseCase = getCurrentTeamUseCase,
@@ -75,6 +89,12 @@ fun main() = application {
             discardDraftUseCase = discardDraftUseCase,
             compareDraftUseCase = compareDraftUseCase,
             purgeStaleDraftsUseCase = purgeStaleDraftsUseCase,
+            createProjectUseCase = createProjectUseCase,
+            listProjectsUseCase = listProjectsUseCase,
+            getProjectByIdUseCase = getProjectByIdUseCase,
+            updateProjectUseCase = updateProjectUseCase,
+            archiveProjectUseCase = archiveProjectUseCase,
+            restoreProjectUseCase = restoreProjectUseCase,
             scope = coroutineScope,
         )
     }

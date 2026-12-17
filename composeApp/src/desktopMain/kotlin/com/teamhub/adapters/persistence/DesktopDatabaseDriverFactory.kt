@@ -1,16 +1,19 @@
-package com.teamhub.adapters.persistence
+﻿package com.teamhub.adapters.persistence
 
 import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import app.cash.sqldelight.driver.jdbc.sqlite.JdbcSqliteDriver
 import com.teamhub.db.TeamHubDatabase
 import java.io.File
+import java.util.Properties
 
 /**
  * Windows Desktop SQLite driver factory using [JdbcSqliteDriver].
  *
  * Uses SQLite's `PRAGMA user_version` to initialize the schema once on first
  * creation and safely reopen the existing database across application restarts.
+ *
+ * Explicitly enables SQLite foreign key constraint enforcement on connection creation.
  */
 class DesktopDatabaseDriverFactory(
     private val databaseFile: File = defaultDatabaseFile(),
@@ -25,7 +28,10 @@ class DesktopDatabaseDriverFactory(
         }
 
         val jdbcUrl = "jdbc:sqlite:${databaseFile.absolutePath}"
-        val driver = JdbcSqliteDriver(jdbcUrl)
+        val properties = Properties().apply {
+            put("foreign_keys", "on")
+        }
+        val driver = JdbcSqliteDriver(jdbcUrl, properties)
         initializeOrMigrate(driver)
         return driver
     }

@@ -1,7 +1,11 @@
 ﻿package com.teamhub.presentation
 
+import com.teamhub.application.ArchiveProjectResult
+import com.teamhub.application.ArchiveProjectUseCase
 import com.teamhub.application.CompareDraftResult
 import com.teamhub.application.CompareDraftUseCase
+import com.teamhub.application.CreateProjectResult
+import com.teamhub.application.CreateProjectUseCase
 import com.teamhub.application.CreateTeamResult
 import com.teamhub.application.CreateTeamUseCase
 import com.teamhub.application.CurrentTeamResult
@@ -9,11 +13,18 @@ import com.teamhub.application.DiscardDraftUseCase
 import com.teamhub.application.GetCurrentTeamUseCase
 import com.teamhub.application.GetDraftResult
 import com.teamhub.application.GetDraftUseCase
+import com.teamhub.application.GetProjectByIdResult
+import com.teamhub.application.GetProjectByIdUseCase
 import com.teamhub.application.GetTeamByIdResult
 import com.teamhub.application.GetTeamByIdUseCase
+import com.teamhub.application.ListProjectsResult
+import com.teamhub.application.ListProjectsUseCase
 import com.teamhub.application.ListTeamsResult
 import com.teamhub.application.ListTeamsUseCase
+import com.teamhub.application.ProjectValidationError
 import com.teamhub.application.PurgeStaleDraftsUseCase
+import com.teamhub.application.RestoreProjectResult
+import com.teamhub.application.RestoreProjectUseCase
 import com.teamhub.application.RestoreSessionResult
 import com.teamhub.application.RestoreSessionUseCase
 import com.teamhub.application.SaveDraftResult
@@ -22,12 +33,16 @@ import com.teamhub.application.SaveSessionUseCase
 import com.teamhub.application.SwitchActiveTeamResult
 import com.teamhub.application.SwitchActiveTeamUseCase
 import com.teamhub.application.TeamValidationError
+import com.teamhub.application.UpdateProjectResult
+import com.teamhub.application.UpdateProjectUseCase
 import com.teamhub.application.UpdateTeamResult
 import com.teamhub.application.UpdateTeamUseCase
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
 import com.teamhub.domain.DraftType
 import com.teamhub.domain.NavigationDestination
+import com.teamhub.domain.ProjectId
+import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamDraftPayload
 import com.teamhub.domain.TeamId
@@ -39,7 +54,8 @@ import kotlinx.coroutines.launch
 
 /**
  * Orchestrates application state transitions, multi-team workspace switching,
- * session continuity, hybrid draft autosave, recovery inspection, and team identity editing.
+ * session continuity, hybrid draft autosave, recovery inspection, team identity editing,
+ * and team-scoped project lifecycle management.
  */
 class TeamHubViewModel(
     private val createTeamUseCase: CreateTeamUseCase,
@@ -55,6 +71,13 @@ class TeamHubViewModel(
     private val discardDraftUseCase: DiscardDraftUseCase,
     private val compareDraftUseCase: CompareDraftUseCase,
     private val purgeStaleDraftsUseCase: PurgeStaleDraftsUseCase,
+    // TH-03 Projects Domain Use Cases
+    private val createProjectUseCase: CreateProjectUseCase,
+    private val listProjectsUseCase: ListProjectsUseCase,
+    private val getProjectByIdUseCase: GetProjectByIdUseCase,
+    private val updateProjectUseCase: UpdateProjectUseCase,
+    private val archiveProjectUseCase: ArchiveProjectUseCase,
+    private val restoreProjectUseCase: RestoreProjectUseCase,
     private val scope: CoroutineScope,
     autosaveDebounceMillis: Long = 800L,
     autosavePeriodicMillis: Long = 30_000L,
@@ -147,9 +170,20 @@ class TeamHubViewModel(
             is ListTeamsResult.Success -> listResult.teams
             is ListTeamsResult.PersistenceError -> listOf(team)
         }
+
+        val projectsResult = listProjectsUseCase.execute(ProjectStatus.ACTIVE)
+        val initialProjects = if (projectsResult is ListProjectsResult.Success) {
+            projectsResult.projects
+        } else {
+            emptyList()
+        }
+
         _state.value = TeamHubState.Workspace(
             team = team,
             availableTeams = allTeams,
+            workspaceRoute = WorkspaceRoute.Home,
+            projects = initialProjects,
+            projectFilterStatus = ProjectStatus.ACTIVE,
         )
     }
 
@@ -206,6 +240,7 @@ class TeamHubViewModel(
             is GetDraftResult.Found -> draftOutcome.draft
             else -> null
         }
+
         if (existingDraft != null) {
             val payload = TeamDraftPayload.fromJson(existingDraft.payloadJson)
             currentDraftId = existingDraft.id
@@ -316,13 +351,16 @@ class TeamHubViewModel(
     fun submitCreateTeam() {
         val current = _state.value as? TeamHubState.CreateTeam ?: return
         if (current.isSubmitting) return
+
         if (current.nameInput.trim().isEmpty()) {
             _state.value = current.copy(
                 validationError = "Team name cannot be blank."
             )
             return
         }
+
         _state.value = current.copy(isSubmitting = true, validationError = null, errorMessage = null)
+
         scope.launch {
             when (val outcome = createTeamUseCase.execute(current.nameInput, current.descriptionInput)) {
                 is CreateTeamResult.Success -> {
@@ -405,6 +443,7 @@ class TeamHubViewModel(
         } ?: return
 
         if (editingTeam == null) return
+
         if (nameInput.trim().isEmpty()) {
             when (val current = _state.value) {
                 is TeamHubState.TeamSelection -> _state.value = current.copy(editValidationError = "Team name cannot be blank.")
@@ -461,6 +500,256 @@ class TeamHubViewModel(
         val current = _state.value as? TeamHubState.CreateTeam ?: return
         if (current.draftId != id) {
             _state.value = current.copy(draftId = id)
+        }
+    }
+
+    // =========================================================================
+    // TH-03 Projects Domain Presentation & Lifecycle Operations
+    // =========================================================================
+
+    fun navigateWorkspaceHome() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(workspaceRoute = WorkspaceRoute.Home)
+    }
+
+    fun navigateWorkspaceLanding() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(workspaceRoute = WorkspaceRoute.Landing)
+    }
+
+    fun openProjectDirectory() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            workspaceRoute = WorkspaceRoute.ProjectDirectory,
+            isProjectsLoading = true,
+        )
+        refreshProjects(current.projectFilterStatus)
+    }
+
+    fun setProjectFilterStatus(status: ProjectStatus) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            projectFilterStatus = status,
+            isProjectsLoading = true,
+        )
+        refreshProjects(status)
+    }
+
+    private fun refreshProjects(status: ProjectStatus) {
+        scope.launch {
+            when (val result = listProjectsUseCase.execute(status)) {
+                is ListProjectsResult.Success -> {
+                    val current = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = current.copy(
+                        projects = result.projects,
+                        projectFilterStatus = result.status,
+                        isProjectsLoading = false,
+                    )
+                }
+                else -> {
+                    val current = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = current.copy(isProjectsLoading = false)
+                }
+            }
+        }
+    }
+
+    fun openCreateProjectDialog() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            createProjectDialogOpen = true,
+            createProjectNameInput = "",
+            createProjectDescriptionInput = "",
+            createProjectValidationError = null,
+            isCreateProjectSubmitting = false,
+        )
+    }
+
+    fun dismissCreateProjectDialog() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(createProjectDialogOpen = false)
+    }
+
+    fun onCreateProjectNameChanged(name: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            createProjectNameInput = name,
+            createProjectValidationError = null,
+        )
+    }
+
+    fun onCreateProjectDescriptionChanged(desc: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(createProjectDescriptionInput = desc)
+    }
+
+    fun submitCreateProject() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        if (current.isCreateProjectSubmitting) return
+
+        if (current.createProjectNameInput.trim().isEmpty()) {
+            _state.value = current.copy(createProjectValidationError = "Project name cannot be blank.")
+            return
+        }
+
+        _state.value = current.copy(isCreateProjectSubmitting = true, createProjectValidationError = null)
+        scope.launch {
+            when (val outcome = createProjectUseCase.execute(
+                rawName = current.createProjectNameInput,
+                rawDescription = current.createProjectDescriptionInput,
+            )) {
+                is CreateProjectResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        createProjectDialogOpen = false,
+                        isCreateProjectSubmitting = false,
+                        workspaceRoute = WorkspaceRoute.ProjectOverview(outcome.project.id),
+                        selectedProject = outcome.project,
+                    )
+                    refreshProjects(updated.projectFilterStatus)
+                }
+                is CreateProjectResult.ValidationError -> {
+                    val msg = when (outcome.error) {
+                        ProjectValidationError.BLANK_PROJECT_NAME -> "Project name cannot be blank."
+                        ProjectValidationError.PROJECT_NAME_TOO_LONG -> "Project name cannot exceed 50 characters."
+                        ProjectValidationError.PROJECT_DESCRIPTION_TOO_LONG -> "Description cannot exceed 500 characters."
+                    }
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isCreateProjectSubmitting = false,
+                        createProjectValidationError = msg,
+                    )
+                }
+                is CreateProjectResult.PersistenceError -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isCreateProjectSubmitting = false,
+                        createProjectValidationError = outcome.cause,
+                    )
+                }
+                else -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(isCreateProjectSubmitting = false)
+                }
+            }
+        }
+    }
+
+    fun openProjectOverview(projectId: ProjectId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        scope.launch {
+            when (val outcome = getProjectByIdUseCase.execute(projectId)) {
+                is GetProjectByIdResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        selectedProject = outcome.project,
+                        workspaceRoute = WorkspaceRoute.ProjectOverview(projectId),
+                    )
+                }
+                else -> {
+                    openProjectDirectory()
+                }
+            }
+        }
+    }
+
+    fun openProjectEdit(projectId: ProjectId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        val project = current.selectedProject ?: return
+        _state.value = current.copy(
+            workspaceRoute = WorkspaceRoute.ProjectEdit(projectId),
+            editProjectNameInput = project.name.value,
+            editProjectDescriptionInput = project.description?.value ?: "",
+            editProjectValidationError = null,
+            isEditProjectSubmitting = false,
+        )
+    }
+
+    fun onEditProjectNameChanged(name: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            editProjectNameInput = name,
+            editProjectValidationError = null,
+        )
+    }
+
+    fun onEditProjectDescriptionChanged(desc: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(editProjectDescriptionInput = desc)
+    }
+
+    fun submitEditProject(projectId: ProjectId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        if (current.isEditProjectSubmitting) return
+
+        if (current.editProjectNameInput.trim().isEmpty()) {
+            _state.value = current.copy(editProjectValidationError = "Project name cannot be blank.")
+            return
+        }
+
+        _state.value = current.copy(isEditProjectSubmitting = true, editProjectValidationError = null)
+        scope.launch {
+            when (val outcome = updateProjectUseCase.execute(
+                projectId = projectId,
+                rawName = current.editProjectNameInput,
+                rawDescription = current.editProjectDescriptionInput,
+            )) {
+                is UpdateProjectResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isEditProjectSubmitting = false,
+                        selectedProject = outcome.project,
+                        workspaceRoute = WorkspaceRoute.ProjectOverview(projectId),
+                    )
+                    refreshProjects(updated.projectFilterStatus)
+                }
+                is UpdateProjectResult.ValidationError -> {
+                    val msg = when (outcome.error) {
+                        ProjectValidationError.BLANK_PROJECT_NAME -> "Project name cannot be blank."
+                        ProjectValidationError.PROJECT_NAME_TOO_LONG -> "Project name cannot exceed 50 characters."
+                        ProjectValidationError.PROJECT_DESCRIPTION_TOO_LONG -> "Description cannot exceed 500 characters."
+                    }
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isEditProjectSubmitting = false,
+                        editProjectValidationError = msg,
+                    )
+                }
+                else -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(isEditProjectSubmitting = false)
+                }
+            }
+        }
+    }
+
+    fun archiveProject(projectId: ProjectId) {
+        scope.launch {
+            when (val outcome = archiveProjectUseCase.execute(projectId)) {
+                is ArchiveProjectResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        selectedProject = outcome.project,
+                    )
+                    refreshProjects(updated.projectFilterStatus)
+                }
+                else -> Unit
+            }
+        }
+    }
+
+    fun restoreProject(projectId: ProjectId) {
+        scope.launch {
+            when (val outcome = restoreProjectUseCase.execute(projectId)) {
+                is RestoreProjectResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        selectedProject = outcome.project,
+                    )
+                    refreshProjects(updated.projectFilterStatus)
+                }
+                else -> Unit
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
-package com.teamhub.ports
+﻿package com.teamhub.ports
 
 import com.teamhub.domain.DraftId
+import com.teamhub.domain.ProjectId
 import com.teamhub.domain.TeamId
 
 /**
@@ -9,4 +10,5 @@ import com.teamhub.domain.TeamId
 interface IdGenerator {
     fun newTeamId(): TeamId
     fun newDraftId(): DraftId
+    fun newProjectId(): ProjectId
 }

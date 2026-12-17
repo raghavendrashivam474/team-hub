@@ -42,6 +42,18 @@ import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import com.teamhub.application.ArchiveProjectUseCase
+import com.teamhub.application.CreateProjectUseCase
+import com.teamhub.application.GetProjectByIdUseCase
+import com.teamhub.application.ListProjectsUseCase
+import com.teamhub.application.RestoreProjectUseCase
+import com.teamhub.application.UpdateProjectUseCase
+import com.teamhub.domain.Project
+import com.teamhub.domain.ProjectId
+import com.teamhub.domain.ProjectName
+import com.teamhub.domain.ProjectStatus
+import com.teamhub.presentation.WorkspaceRoute
+import com.teamhub.testing.FakeProjectRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TeamHubViewModelTest {
@@ -65,6 +77,13 @@ class TeamHubViewModelTest {
     private val discardDraftUseCase = DiscardDraftUseCase(draftRepository)
     private val compareDraftUseCase = CompareDraftUseCase(teamRepository)
     private val purgeStaleDraftsUseCase = PurgeStaleDraftsUseCase(draftRepository, timeProvider)
+    private val projectRepository = FakeProjectRepository()
+    private val createProjectUseCase = CreateProjectUseCase(sessionRepository, teamRepository, projectRepository, idGen, timeProvider)
+    private val listProjectsUseCase = ListProjectsUseCase(sessionRepository, teamRepository, projectRepository)
+    private val getProjectByIdUseCase = GetProjectByIdUseCase(sessionRepository, teamRepository, projectRepository)
+    private val updateProjectUseCase = UpdateProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
+    private val archiveProjectUseCase = ArchiveProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
+    private val restoreProjectUseCase = RestoreProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
 
     private fun createViewModel(testScope: TestScope): TeamHubViewModel {
         return TeamHubViewModel(
@@ -81,6 +100,12 @@ class TeamHubViewModelTest {
             discardDraftUseCase = discardDraftUseCase,
             compareDraftUseCase = compareDraftUseCase,
             purgeStaleDraftsUseCase = purgeStaleDraftsUseCase,
+            createProjectUseCase = createProjectUseCase,
+            listProjectsUseCase = listProjectsUseCase,
+            getProjectByIdUseCase = getProjectByIdUseCase,
+            updateProjectUseCase = updateProjectUseCase,
+            archiveProjectUseCase = archiveProjectUseCase,
+            restoreProjectUseCase = restoreProjectUseCase,
             scope = testScope,
             autosaveDebounceMillis = 800L,
             autosavePeriodicMillis = 0L,
@@ -460,5 +485,74 @@ class TeamHubViewModelTest {
         vm.dismissInspectionDialog()
         val closedState = assertIs<TeamHubState.CreateTeam>(vm.state.value)
         assertNull(closedState.inspectionComparison)
+    }
+
+    @Test
+    fun projectLifecycleInWorkspaceWorksCorrectly() = runTest {
+        val existingTeam = Team(
+            id = TeamId("team-proj-1"),
+            name = TeamName.from("Project Lab")!!,
+            description = null,
+            createdAtEpochMillis = 1_700_000_000L,
+        )
+        teamRepository.storedTeams.add(existingTeam)
+        sessionRepository.saveSession(
+            SessionState(
+                activeTeamId = existingTeam.id,
+                lastDestination = NavigationDestination.WORKSPACE,
+                updatedAtEpochMillis = 1_700_000_100L,
+            )
+        )
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(testDispatcher)
+        val vm = createViewModel(scope)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val workspaceState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(WorkspaceRoute.Home, workspaceState.workspaceRoute)
+        assertTrue(workspaceState.projects.isEmpty())
+
+        // 1. Open Directory
+        vm.openProjectDirectory()
+        testDispatcher.scheduler.advanceUntilIdle()
+        val dirState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(WorkspaceRoute.ProjectDirectory, dirState.workspaceRoute)
+
+        // 2. Open Create Dialog and Submit
+        vm.openCreateProjectDialog()
+        vm.onCreateProjectNameChanged("Alpha Initiative")
+        vm.onCreateProjectDescriptionChanged("Initial project description")
+        vm.submitCreateProject()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val overviewState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        val projectId = overviewState.selectedProject?.id
+        assertNotNull(projectId)
+        assertEquals("Alpha Initiative", overviewState.selectedProject?.name?.value)
+        assertEquals(WorkspaceRoute.ProjectOverview(projectId), overviewState.workspaceRoute)
+
+        // 3. Edit Project
+        vm.openProjectEdit(projectId)
+        val editState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(WorkspaceRoute.ProjectEdit(projectId), editState.workspaceRoute)
+        vm.onEditProjectNameChanged("Alpha Initiative Revised")
+        vm.submitEditProject(projectId)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        val revisedState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals("Alpha Initiative Revised", revisedState.selectedProject?.name?.value)
+
+        // 4. Archive Project
+        vm.archiveProject(projectId)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val archivedState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(ProjectStatus.ARCHIVED, archivedState.selectedProject?.status)
+
+        // 5. Restore Project
+        vm.restoreProject(projectId)
+        testDispatcher.scheduler.advanceUntilIdle()
+        val restoredState = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(ProjectStatus.ACTIVE, restoredState.selectedProject?.status)
     }
 }
