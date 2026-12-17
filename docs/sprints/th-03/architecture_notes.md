@@ -53,3 +53,10 @@
 * **Root Cause Analysis:** The newly drafted use case assumed a nested package convention (`com.teamhub.application.usecases.project`) and assumed entity signatures from other projects rather than matching Team Hub's established flat structure (`com.teamhub.application`, `com.teamhub.domain.SessionState`, `com.teamhub.domain.Team`, `com.teamhub.testing.Fake...`).
 * **Attempted Fixes:** Ad-hoc import adjustments.
 * **Effective Resolution:** Inspected existing use cases (`CreateTeamUseCase.kt`) and test fixtures (`commonTest/com/teamhub/testing/Fakes.kt`). Standardized the project use cases onto the established flat package structure, aligned method contracts with `.execute(...)`, utilized `SessionState`, and integrated the existing `FakeProjectRepository`, `FakeTeamRepository`, and `FakeSessionRepository` test fixtures.
+
+### Challenge 4: Aggregate Mutation Method Naming Invariants
+
+* **Symptom:** `UpdateProjectUseCase`, `ArchiveProjectUseCase`, and `RestoreProjectUseCase` initially failed compilation with unresolved references to `.rename()`, `.archive()`, and `.restore()`.
+* **Root Cause Analysis:** `Project` aggregate declared past-participle mutation methods enforcing atomic timestamp updates: `renamed(name, description, updatedAtEpochMillis)`, `archived(updatedAtEpochMillis)`, and `restored(updatedAtEpochMillis)`.
+* **Attempted Fixes:** Chaining separate attribute modifications.
+* **Effective Resolution:** Called aggregate methods directly with authoritative timestamp (`timeProvider.nowEpochMillis()`), ensuring domain invariant checks (`check(status.canTransitionTo(...))`) and timestamps are maintained atomically.
