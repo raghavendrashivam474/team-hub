@@ -3,12 +3,17 @@
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
 import com.teamhub.domain.DraftType
+import com.teamhub.domain.Project
+import com.teamhub.domain.ProjectId
+import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.SessionState
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.ports.DraftPersistenceException
 import com.teamhub.ports.DraftRepository
 import com.teamhub.ports.IdGenerator
+import com.teamhub.ports.ProjectPersistenceException
+import com.teamhub.ports.ProjectRepository
 import com.teamhub.ports.SessionPersistenceException
 import com.teamhub.ports.SessionRepository
 import com.teamhub.ports.TeamPersistenceException
@@ -126,12 +131,50 @@ class FakeDraftRepository : DraftRepository {
     }
 }
 
+class FakeProjectRepository : ProjectRepository {
+    val storedProjects = mutableListOf<Project>()
+    var failureOnWrite: ProjectPersistenceException? = null
+    var failureOnRead: ProjectPersistenceException? = null
+
+    override suspend fun createProject(project: Project) {
+        failureOnWrite?.let { throw it }
+        if (storedProjects.any { it.id == project.id }) {
+            throw ProjectPersistenceException("Project '${project.id.value}' already exists.")
+        }
+        storedProjects.add(project)
+    }
+
+    override suspend fun getProjectsByTeam(teamId: TeamId, status: ProjectStatus): List<Project> {
+        failureOnRead?.let { throw it }
+        return storedProjects
+            .filter { it.teamId == teamId && it.status == status }
+            .sortedByDescending { it.createdAtEpochMillis }
+    }
+
+    override suspend fun getProjectById(teamId: TeamId, projectId: ProjectId): Project? {
+        failureOnRead?.let { throw it }
+        return storedProjects.firstOrNull { it.teamId == teamId && it.id == projectId }
+    }
+
+    override suspend fun updateProject(project: Project) {
+        failureOnWrite?.let { throw it }
+        val index = storedProjects.indexOfFirst { it.id == project.id && it.teamId == project.teamId }
+        if (index != -1) {
+            storedProjects[index] = project
+        } else {
+            throw ProjectPersistenceException("Cannot update project '${project.id.value}' under team '${project.teamId.value}': not found.")
+        }
+    }
+}
+
 class FakeIdGenerator(
     private val nextTeamId: String = "team-001",
     private val nextDraftId: String = "draft-001",
+    private val nextProjectId: String = "project-001",
 ) : IdGenerator {
     override fun newTeamId(): TeamId = TeamId(nextTeamId)
     override fun newDraftId(): DraftId = DraftId(nextDraftId)
+    override fun newProjectId(): ProjectId = ProjectId(nextProjectId)
 }
 
 class FakeTimeProvider(var fixedMillis: Long = 1_700_000_000_000L) : TimeProvider {
