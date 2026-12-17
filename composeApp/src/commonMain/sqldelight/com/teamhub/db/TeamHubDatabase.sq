@@ -174,3 +174,58 @@ WHERE draft_type = ?;
 deleteStaleDrafts:
 DELETE FROM draft_record
 WHERE updated_at_epoch_millis < ?;
+
+CREATE TABLE project_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    team_id TEXT NOT NULL,
+    name TEXT NOT NULL,
+    description TEXT,
+    created_at_epoch_millis INTEGER NOT NULL,
+    updated_at_epoch_millis INTEGER NOT NULL,
+    status TEXT NOT NULL,
+    FOREIGN KEY (team_id) REFERENCES team_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX project_record_team_status_created
+    ON project_record(team_id, status, created_at_epoch_millis DESC);
+
+insertProject:
+INSERT INTO project_record(
+    id,
+    team_id,
+    name,
+    description,
+    created_at_epoch_millis,
+    updated_at_epoch_millis,
+    status
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectProjectsByTeamAndStatus:
+SELECT
+    id,
+    team_id,
+    name,
+    description,
+    created_at_epoch_millis,
+    updated_at_epoch_millis,
+    status
+FROM project_record
+WHERE team_id = ? AND status = ?
+ORDER BY created_at_epoch_millis DESC;
+
+selectProjectByIdAndTeam:
+SELECT
+    id,
+    team_id,
+    name,
+    description,
+    created_at_epoch_millis,
+    updated_at_epoch_millis,
+    status
+FROM project_record
+WHERE id = ? AND team_id = ?;
+
+updateProject:
+UPDATE project_record
+SET name = ?, description = ?, updated_at_epoch_millis = ?, status = ?
+WHERE id = ? AND team_id = ?;
