@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,7 +16,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -33,7 +31,7 @@ import com.teamhub.domain.Project
 import com.teamhub.domain.ProjectId
 import com.teamhub.domain.ProjectStatus
 
-@OptIn(ExperimentalLayoutApi::class, ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun ProjectDirectoryView(
     projects: List<Project>,
@@ -49,33 +47,39 @@ fun ProjectDirectoryView(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Row(
+        // Responsive Header Section
+        Column(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column {
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
                     text = "Project Directory",
                     style = MaterialTheme.typography.titleLarge,
                     fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.CenterVertically),
                 )
-                Text(
-                    text = "Projects are securely scoped to this team's workspace.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                OutlinedButton(onClick = onBackToHome) {
-                    Text("Back")
-                }
-                Button(onClick = onCreateClick) {
-                    Text("+ Create Project")
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    OutlinedButton(onClick = onBackToHome) {
+                        Text("← Back")
+                    }
+                    Button(onClick = onCreateClick) {
+                        Text("+ Create Project")
+                    }
                 }
             }
+            Text(
+                text = "Projects are securely scoped to this team's workspace.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
 
         // Tabbed filter: Active vs Archived
@@ -183,13 +187,16 @@ fun ProjectDirectoryView(
                                     )
                                 }
                             }
+
                             Text(
                                 text = project.description?.value ?: "No description provided.",
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 3,
                             )
+
                             Spacer(modifier = Modifier.height(4.dp))
+
                             Text(
                                 text = "Created: ${project.createdAtEpochMillis} (Epoch ms)",
                                 style = MaterialTheme.typography.labelSmall,

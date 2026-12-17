@@ -1,7 +1,6 @@
 ﻿package com.teamhub.presentation.screens
 
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +19,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.DividerDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.HorizontalDivider
@@ -44,68 +42,68 @@ import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.presentation.WorkspaceRoute
 
-data class FutureDomainBadge(val name: String, val plannedSprint: String)
+private data class PlannedDomain(val name: String, val plannedSprint: String)
+
+private val futureDomains = listOf(
+    PlannedDomain("Collaboration", "Future"),
+    PlannedDomain("Knowledge", "Future"),
+    PlannedDomain("Governance", "Future"),
+    PlannedDomain("Finance", "Future"),
+    PlannedDomain("Resources", "Future"),
+    PlannedDomain("Continuity", "Future"),
+)
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TeamWorkspaceScreen(
     team: Team,
-    availableTeams: List<Team> = emptyList(),
-    workspaceRoute: WorkspaceRoute = WorkspaceRoute.Home,
-    projects: List<Project> = emptyList(),
-    selectedProject: Project? = null,
-    projectFilterStatus: ProjectStatus = ProjectStatus.ACTIVE,
-    isProjectsLoading: Boolean = false,
-    createProjectDialogOpen: Boolean = false,
-    createProjectNameInput: String = "",
-    createProjectDescriptionInput: String = "",
-    createProjectValidationError: String? = null,
-    isCreateProjectSubmitting: Boolean = false,
-    editProjectNameInput: String = "",
-    editProjectDescriptionInput: String = "",
-    editProjectValidationError: String? = null,
-    isEditProjectSubmitting: Boolean = false,
-    onSwitchTeam: (TeamId) -> Unit = {},
-    onOpenTeamSelection: () -> Unit = {},
-    onCreateAnotherTeam: () -> Unit = {},
-    onStartEditTeam: (Team) -> Unit = {},
-    editingTeam: Team? = null,
-    editNameInput: String = "",
-    editDescriptionInput: String = "",
-    editValidationError: String? = null,
-    isEditingSubmitting: Boolean = false,
-    onEditNameChange: (String) -> Unit = {},
-    onEditDescriptionChange: (String) -> Unit = {},
-    onSubmitEdit: () -> Unit = {},
-    onDismissEdit: () -> Unit = {},
-    // Project Callbacks
-    onNavigateHome: () -> Unit = {},
-    onOpenProjectDirectory: () -> Unit = {},
-    onFilterProjects: (ProjectStatus) -> Unit = {},
-    onOpenCreateProjectDialog: () -> Unit = {},
-    onDismissCreateProjectDialog: () -> Unit = {},
-    onCreateProjectNameChange: (String) -> Unit = {},
-    onCreateProjectDescriptionChange: (String) -> Unit = {},
-    onSubmitCreateProject: () -> Unit = {},
-    onOpenProjectOverview: (ProjectId) -> Unit = {},
-    onOpenProjectEdit: (ProjectId) -> Unit = {},
-    onEditProjectNameChange: (String) -> Unit = {},
-    onEditProjectDescriptionChange: (String) -> Unit = {},
-    onSubmitEditProject: (ProjectId) -> Unit = {},
-    onArchiveProject: (ProjectId) -> Unit = {},
-    onRestoreProject: (ProjectId) -> Unit = {},
+    availableTeams: List<Team>,
+    workspaceRoute: WorkspaceRoute,
+    projects: List<Project>,
+    selectedProject: Project?,
+    projectFilterStatus: ProjectStatus,
+    isProjectsLoading: Boolean,
+    createProjectDialogOpen: Boolean,
+    createProjectNameInput: String,
+    createProjectDescriptionInput: String,
+    createProjectValidationError: String?,
+    isCreateProjectSubmitting: Boolean,
+    editProjectNameInput: String,
+    editProjectDescriptionInput: String,
+    editProjectValidationError: String?,
+    isEditProjectSubmitting: Boolean,
+    onSwitchTeam: (TeamId) -> Unit,
+    onOpenTeamSelection: () -> Unit,
+    onCreateAnotherTeam: () -> Unit,
+    onStartEditTeam: (Team) -> Unit,
+    editingTeam: Team?,
+    editNameInput: String,
+    editDescriptionInput: String,
+    editValidationError: String?,
+    isEditingSubmitting: Boolean,
+    onEditNameChange: (String) -> Unit,
+    onEditDescriptionChange: (String) -> Unit,
+    onSubmitEdit: () -> Unit,
+    onDismissEdit: () -> Unit,
+    // Project handlers
+    onNavigateHome: () -> Unit,
+    onOpenProjectDirectory: () -> Unit,
+    onFilterProjects: (ProjectStatus) -> Unit,
+    onOpenCreateProjectDialog: () -> Unit,
+    onDismissCreateProjectDialog: () -> Unit,
+    onCreateProjectNameChange: (String) -> Unit,
+    onCreateProjectDescriptionChange: (String) -> Unit,
+    onSubmitCreateProject: () -> Unit,
+    onOpenProjectOverview: (ProjectId) -> Unit,
+    onOpenProjectEdit: (ProjectId) -> Unit,
+    onEditProjectNameChange: (String) -> Unit,
+    onEditProjectDescriptionChange: (String) -> Unit,
+    onSubmitEditProject: (ProjectId) -> Unit,
+    onArchiveProject: (ProjectId) -> Unit,
+    onRestoreProject: (ProjectId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var switcherExpanded by remember { mutableStateOf(false) }
-
-    val futureDomains = listOf(
-        FutureDomainBadge("Collaboration", "Future"),
-        FutureDomainBadge("Knowledge", "Future"),
-        FutureDomainBadge("Governance", "Future"),
-        FutureDomainBadge("Finance", "Future"),
-        FutureDomainBadge("Resources", "Future"),
-        FutureDomainBadge("Continuity", "Future"),
-    )
+    var teamMenuExpanded by remember { mutableStateOf(false) }
 
     Surface(
         modifier = modifier.fillMaxSize(),
@@ -115,77 +113,66 @@ fun TeamWorkspaceScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(20.dp),
+                .padding(16.dp),
         ) {
-            // Responsive Top Bar Header
+            // Responsive Top Bar
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Text(
                         text = "TEAM HUB",
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { onNavigateHome() },
                     )
 
+                    // Team Switcher Dropdown
                     Box {
-                        OutlinedButton(
-                            onClick = { switcherExpanded = true },
-                            shape = RoundedCornerShape(8.dp),
-                        ) {
+                        OutlinedButton(onClick = { teamMenuExpanded = true }) {
                             Text(
                                 text = "${team.name.value} ▾",
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
+
                         DropdownMenu(
-                            expanded = switcherExpanded,
-                            onDismissRequest = { switcherExpanded = false },
+                            expanded = teamMenuExpanded,
+                            onDismissRequest = { teamMenuExpanded = false },
                         ) {
-                            if (availableTeams.size > 1) {
-                                availableTeams.filter { it.id != team.id }.forEach { otherTeam ->
-                                    DropdownMenuItem(
-                                        text = {
-                                            Column {
-                                                Text(
-                                                    otherTeam.name.value,
-                                                    fontWeight = FontWeight.Medium,
-                                                )
-                                                otherTeam.description?.let {
-                                                    Text(
-                                                        it.value,
-                                                        style = MaterialTheme.typography.bodySmall,
-                                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                    )
-                                                }
-                                            }
-                                        },
-                                        onClick = {
-                                            switcherExpanded = false
-                                            onSwitchTeam(otherTeam.id)
-                                        },
-                                    )
-                                }
-                                HorizontalDivider()
+                            availableTeams.forEach { availableTeam ->
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = availableTeam.name.value,
+                                            fontWeight = if (availableTeam.id == team.id) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                    },
+                                    onClick = {
+                                        teamMenuExpanded = false
+                                        if (availableTeam.id != team.id) {
+                                            onSwitchTeam(availableTeam.id)
+                                        }
+                                    },
+                                )
                             }
+                            HorizontalDivider()
                             DropdownMenuItem(
-                                text = { Text("All Teams (${availableTeams.size})") },
+                                text = { Text("Switch Team...") },
                                 onClick = {
-                                    switcherExpanded = false
+                                    teamMenuExpanded = false
                                     onOpenTeamSelection()
                                 },
                             )
                             DropdownMenuItem(
                                 text = { Text("+ Create Another Team") },
                                 onClick = {
-                                    switcherExpanded = false
+                                    teamMenuExpanded = false
                                     onCreateAnotherTeam()
                                 },
                             )
@@ -194,103 +181,95 @@ fun TeamWorkspaceScreen(
                 }
 
                 Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     OutlinedButton(onClick = { onStartEditTeam(team) }) {
                         Text("Edit Team")
                     }
+
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
                     ) {
                         Text(
                             text = "Workspace Active",
                             style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.SemiBold,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                         )
                     }
                 }
             }
 
+            Spacer(modifier = Modifier.height(12.dp))
+            HorizontalDivider()
             Spacer(modifier = Modifier.height(16.dp))
-            HorizontalDivider(color = DividerDefaults.color.copy(alpha = 0.5f))
-            Spacer(modifier = Modifier.height(20.dp))
 
-            // Body content routed dynamically by WorkspaceRoute
+            // Workspace Nested Route Content
             when (workspaceRoute) {
-                is WorkspaceRoute.Home, is WorkspaceRoute.Landing -> {
-                    // Team Identity Card
+                is WorkspaceRoute.Home,
+                is WorkspaceRoute.Landing -> {
+                    // Team Identity Header Card (Compact & Responsive)
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
                         ),
-                        shape = RoundedCornerShape(16.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(
-                            modifier = Modifier.padding(20.dp),
+                            modifier = Modifier.padding(16.dp),
                         ) {
                             Text(
                                 text = team.name.value,
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                             )
+
                             if (team.description != null) {
-                                Spacer(modifier = Modifier.height(8.dp))
+                                Spacer(modifier = Modifier.height(4.dp))
                                 Text(
                                     text = team.description.value,
-                                    style = MaterialTheme.typography.bodyLarge,
+                                    style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-                            Spacer(modifier = Modifier.height(16.dp))
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
                             FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(20.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Team ID: ",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline,
-                                    )
-                                    Text(
-                                        text = team.id.value,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(
-                                        text = "Created: ",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.outline,
-                                    )
-                                    Text(
-                                        text = "${team.createdAtEpochMillis} (Epoch ms)",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.SemiBold,
-                                    )
-                                }
+                                Text(
+                                    text = "Team ID: ${team.id.value}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
+                                Text(
+                                    text = "Created: ${team.createdAtEpochMillis} (Epoch ms)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.outline,
+                                )
                             }
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(28.dp))
+                    Spacer(modifier = Modifier.height(20.dp))
 
-                    Row(
+                    // Product Domains Header
+                    FlowRow(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         Column {
                             Text(
                                 text = "Product Domains",
                                 style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
+                                fontWeight = FontWeight.Bold,
                             )
                             Text(
                                 text = "Manage work streams and team domains inside your persistent workspace.",
@@ -298,14 +277,15 @@ fun TeamWorkspaceScreen(
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
+
                         Button(onClick = onOpenProjectDirectory) {
                             Text("Open Projects →")
                         }
                     }
 
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
 
-                    // Flow of Domain Cards
+                    // Flow of Domain Cards (Adaptive Sizing)
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -317,9 +297,9 @@ fun TeamWorkspaceScreen(
                                 containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f),
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.width(220.dp),
+                            modifier = Modifier.width(200.dp),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
                                     text = "Organization",
                                     style = MaterialTheme.typography.titleSmall,
@@ -346,9 +326,9 @@ fun TeamWorkspaceScreen(
                                 containerColor = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.6f),
                             ),
                             shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.width(220.dp),
+                            modifier = Modifier.width(200.dp),
                         ) {
-                            Column(modifier = Modifier.padding(16.dp)) {
+                            Column(modifier = Modifier.padding(14.dp)) {
                                 Text(
                                     text = "Projects",
                                     style = MaterialTheme.typography.titleSmall,
@@ -373,13 +353,13 @@ fun TeamWorkspaceScreen(
                         futureDomains.forEach { domain ->
                             Box(
                                 modifier = Modifier
-                                    .width(220.dp)
+                                    .width(200.dp)
                                     .border(
                                         width = 1.dp,
                                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
                                         shape = RoundedCornerShape(12.dp),
                                     )
-                                    .padding(16.dp),
+                                    .padding(14.dp),
                             ) {
                                 Column {
                                     Text(
@@ -455,7 +435,7 @@ fun TeamWorkspaceScreen(
                 }
             }
 
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(16.dp))
         }
     }
 
