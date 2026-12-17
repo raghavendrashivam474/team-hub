@@ -30,3 +30,26 @@
 3. **Primary Key Collision Handling:** Project insertion uses `INSERT INTO project_record` rather than `INSERT OR REPLACE` to guarantee uniqueness and prevent silent overwrites.
 4. **Relational Integrity:** Foreign key enforcement is explicitly activated at driver creation for both `JdbcSqliteDriver` (Desktop) and `AndroidSqliteDriver` (Android).
 5. **Session Isolation:** Switching active teams via `SwitchActiveTeamUseCase` immediately resets the workspace view to `WorkspaceRoute.Home`, preventing state cross-contamination in the UI.
+
+## 3. Engineering Challenges, Diagnostics & Effective Resolutions
+
+### Challenge 1: SQLite Multi-Statement DDL Execution in Migration Tests
+
+* **Symptom:** Migration integration tests failed with missing tables (e.g., `draft_record` not found during `2.sqm` migration).
+* **Root Cause Analysis:** `JdbcSqliteDriver.execute(...)` does not support batch multi-statement strings (`CREATE TABLE team...; CREATE TABLE draft...;`). Under SQLite JDBC, only the first statement was executed; subsequent statements were silently ignored.
+* **Attempted Fixes:** Appending semicolons and line breaks in a single `driver.execute` call.
+* **Effective Resolution:** Split schema DDL scripts into discrete statement strings and executed each statement individually through `driver.execute(null, statement, 0)`.
+
+### Challenge 2: Connection Pool Foreign Key Enforcement on Desktop SQLite
+
+* **Symptom:** Foreign key constraint violation test failed to reject orphaned projects when tested on file-backed SQLite connections.
+* **Root Cause Analysis:** Executing `PRAGMA foreign_keys = ON;` once on a `JdbcSqliteDriver` instance sets the pragma only on the immediate connection. Subsequent connections acquired by the pool defaulted to SQLite's default of `foreign_keys = OFF`.
+* **Attempted Fixes:** Manually executing `PRAGMA foreign_keys = ON;` before each query.
+* **Effective Resolution:** Configured driver initialization properties permanently via `Properties().apply { put("foreign_keys", "on") }` when instantiating `JdbcSqliteDriver(jdbcUrl, properties)`. This ensures all pooled connections inherit foreign key constraints.
+
+### Challenge 3: Application Package Conventions & Domain Boundary Alignment
+
+* **Symptom:** Initial implementation of `CreateProjectUseCase` failed compilation with unresolved references for `model`, `ports`, `Session`, and `TeamColor`.
+* **Root Cause Analysis:** The newly drafted use case assumed a nested package convention (`com.teamhub.application.usecases.project`) and assumed entity signatures from other projects rather than matching Team Hub's established flat structure (`com.teamhub.application`, `com.teamhub.domain.SessionState`, `com.teamhub.domain.Team`, `com.teamhub.testing.Fake...`).
+* **Attempted Fixes:** Ad-hoc import adjustments.
+* **Effective Resolution:** Inspected existing use cases (`CreateTeamUseCase.kt`) and test fixtures (`commonTest/com/teamhub/testing/Fakes.kt`). Standardized the project use cases onto the established flat package structure, aligned method contracts with `.execute(...)`, utilized `SessionState`, and integrated the existing `FakeProjectRepository`, `FakeTeamRepository`, and `FakeSessionRepository` test fixtures.
