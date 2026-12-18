@@ -41,6 +41,7 @@ import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.presentation.WorkspaceRoute
+import com.teamhub.presentation.shell.TeamHubShell
 
 private data class PlannedDomain(val name: String, val plannedSprint: String)
 
