@@ -1,6 +1,13 @@
 ﻿package com.teamhub.presentation.theme
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import org.jetbrains.compose.resources.painterResource
+import team_hub.composeapp.generated.resources.Res
+import team_hub.composeapp.generated.resources.th_logo
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -106,6 +113,25 @@ fun TeamHubEmblem(
  * Standard Brand Identity Header combining the emblem and wordmark.
  */
 @Composable
+/**
+ * Production Brand Logo rendering the custom brand asset.
+ */
+@Composable
+fun TeamHubLogo(
+    modifier: Modifier = Modifier,
+    size: Dp = 32.dp,
+) {
+    Image(
+        painter = painterResource(Res.drawable.th_logo),
+        contentDescription = TeamHubBrand.APP_NAME,
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .size(size)
+            .clip(RoundedCornerShape((size.value * 0.22f).dp)),
+    )
+}
+
+@Composable
 fun TeamHubBrandHeader(
     modifier: Modifier = Modifier,
     emblemSize: Dp = 28.dp,
@@ -116,7 +142,7 @@ fun TeamHubBrandHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.Start
     ) {
-        TeamHubEmblem(size = emblemSize)
+        TeamHubLogo(size = emblemSize)
         Spacer(modifier = Modifier.width(10.dp))
         Column {
             Text(
