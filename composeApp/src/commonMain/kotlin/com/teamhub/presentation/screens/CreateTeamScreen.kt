@@ -37,6 +37,7 @@ import com.teamhub.domain.DraftComparison
 import com.teamhub.domain.TeamDraftPayload
 import com.teamhub.presentation.SaveStatus
 import com.teamhub.presentation.TeamHubState
+import com.teamhub.presentation.theme.TeamHubBrandHeader
 
 @Composable
 fun CreateTeamScreen(
