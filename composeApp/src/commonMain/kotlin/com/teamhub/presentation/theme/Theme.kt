@@ -1,6 +1,7 @@
 ﻿package com.teamhub.presentation.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
@@ -44,7 +45,7 @@ private val DarkColorScheme = darkColorScheme(
 private val LightColorScheme = lightColorScheme(
     primary = TeamHubColors.ElectricBlueDark,
     onPrimary = TeamHubColors.PureWhite,
-    primaryContainer = Color(0xFFDBEAFE),
+    primaryContainer = TeamHubColors.LightElectricBlueContainer,
     onPrimaryContainer = TeamHubColors.ElectricBlueDark,
 
     secondary = TeamHubColors.SlateNavy,
@@ -68,7 +69,7 @@ private val LightColorScheme = lightColorScheme(
 
     error = TeamHubColors.Error,
     onError = TeamHubColors.PureWhite,
-    errorContainer = Color(0xFFFEE2E2),
+    errorContainer = TeamHubColors.LightErrorContainer,
     onErrorContainer = TeamHubColors.Error,
 )
 

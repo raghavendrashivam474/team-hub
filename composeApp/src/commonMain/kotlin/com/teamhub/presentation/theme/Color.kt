@@ -16,6 +16,7 @@ object TeamHubColors {
     val ElectricBlueDark = Color(0xFF2563EB)
     val ElectricBlueLight = Color(0xFF60A5FA)
     val ElectricBlueContainer = Color(0xFF1E3A8A)
+    val LightElectricBlueContainer = Color(0xFFDBEAFE)
 
     // Deep Navy & Slates (Dark Foundation)
     val DeepNavy = Color(0xFF0B132B)
@@ -47,5 +48,6 @@ object TeamHubColors {
     val WarningContainer = Color(0xFF78350F)
     val Error = Color(0xFFEF4444)
     val ErrorContainer = Color(0xFF7F1D1D)
+    val LightErrorContainer = Color(0xFFFEE2E2)
     val Info = Color(0xFF38BDF8)
 }
