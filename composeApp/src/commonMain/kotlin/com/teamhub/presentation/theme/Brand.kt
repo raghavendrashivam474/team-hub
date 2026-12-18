@@ -112,7 +112,6 @@ fun TeamHubEmblem(
 /**
  * Standard Brand Identity Header combining the emblem and wordmark.
  */
-@Composable
 /**
  * Production Brand Logo rendering the custom brand asset.
  */
