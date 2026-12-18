@@ -11,6 +11,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import com.teamhub.presentation.theme.TeamHubTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -28,7 +29,7 @@ import com.teamhub.presentation.screens.WelcomeScreen
 fun App(viewModel: TeamHubViewModel) {
     val state by viewModel.state.collectAsState()
 
-    MaterialTheme {
+    TeamHubTheme {
         when (val current = state) {
             is TeamHubState.Loading -> {
                 Surface(modifier = Modifier.fillMaxSize()) {

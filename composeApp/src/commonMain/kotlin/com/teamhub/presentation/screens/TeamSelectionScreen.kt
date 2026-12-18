@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.presentation.TeamHubState
+import com.teamhub.presentation.theme.TeamHubBrandHeader
 
 @Composable
 fun TeamSelectionScreen(

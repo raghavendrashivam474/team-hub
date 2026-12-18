@@ -41,6 +41,7 @@ import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.presentation.WorkspaceRoute
+import com.teamhub.presentation.shell.TeamHubShell
 
 private data class PlannedDomain(val name: String, val plannedSprint: String)
 
@@ -214,7 +215,7 @@ fun TeamWorkspaceScreen(
                     // Team Identity Header Card (Compact & Responsive)
                     Card(
                         colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.3f),
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.22f),
                         ),
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -356,7 +357,7 @@ fun TeamWorkspaceScreen(
                                     .width(200.dp)
                                     .border(
                                         width = 1.dp,
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                                        color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
                                         shape = RoundedCornerShape(12.dp),
                                     )
                                     .padding(14.dp),

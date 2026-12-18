@@ -9,6 +9,7 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.ui.res.painterResource
 import com.teamhub.adapters.persistence.DesktopDatabaseDriverFactory
 import com.teamhub.adapters.persistence.SqlDelightDraftRepository
 import com.teamhub.adapters.persistence.SqlDelightProjectRepository
@@ -106,6 +107,7 @@ fun main() = application {
         },
         state = windowState,
         title = "Team Hub",
+        icon = painterResource("icon.png"),
     ) {
         App(viewModel)
     }
