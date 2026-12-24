@@ -1,6 +1,7 @@
 ﻿package com.teamhub.adapters.system
 
 import com.teamhub.domain.DraftId
+import com.teamhub.domain.KnowledgeEntryId
 import com.teamhub.domain.ProjectId
 import com.teamhub.domain.TeamId
 import com.teamhub.ports.IdGenerator
@@ -9,7 +10,7 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
- * Generates unique Team, Draft, and Project IDs using Kotlin Multiplatform UUID.
+ * Generates unique Team, Draft, Project, and KnowledgeEntry IDs using Kotlin Multiplatform UUID.
  */
 class UuidIdGenerator : IdGenerator {
     @OptIn(ExperimentalUuidApi::class)
@@ -20,6 +21,9 @@ class UuidIdGenerator : IdGenerator {
 
     @OptIn(ExperimentalUuidApi::class)
     override fun newProjectId(): ProjectId = ProjectId("project-${Uuid.random()}")
+
+    @OptIn(ExperimentalUuidApi::class)
+    override fun newKnowledgeEntryId(): KnowledgeEntryId = KnowledgeEntryId("knowledge-${Uuid.random()}")
 }
 
 /** Retain backward-compatible alias */
