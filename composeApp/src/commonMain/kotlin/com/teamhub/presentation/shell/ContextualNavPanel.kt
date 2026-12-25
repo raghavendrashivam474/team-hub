@@ -1,4 +1,4 @@
-﻿package com.teamhub.presentation.shell
+package com.teamhub.presentation.shell
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -42,6 +42,7 @@ fun ContextualNavPanel(
     selectedProject: Project?,
     onNavigateHome: () -> Unit,
     onOpenProjectDirectory: () -> Unit,
+    onOpenKnowledgeDirectory: () -> Unit = {},
     onOpenCreateProjectDialog: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -98,6 +99,18 @@ fun ContextualNavPanel(
                     isActive = isProjectsActive,
                     isExpanded = isExpanded,
                     onClick = onOpenProjectDirectory,
+                )
+
+                // Knowledge Directory
+                val isKnowledgeActive = workspaceRoute is WorkspaceRoute.KnowledgeDirectory ||
+                        workspaceRoute is WorkspaceRoute.KnowledgeEntryView ||
+                        workspaceRoute is WorkspaceRoute.KnowledgeEntryEdit
+                NavPanelItem(
+                    icon = "📚",
+                    label = "Knowledge",
+                    isActive = isKnowledgeActive,
+                    isExpanded = isExpanded,
+                    onClick = onOpenKnowledgeDirectory,
                 )
 
                 if (selectedProject != null && isExpanded) {

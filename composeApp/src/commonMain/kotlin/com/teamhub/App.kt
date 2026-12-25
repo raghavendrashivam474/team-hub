@@ -1,4 +1,4 @@
-﻿package com.teamhub
+package com.teamhub
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -119,6 +119,44 @@ fun App(viewModel: TeamHubViewModel) {
                     onSubmitEditProject = viewModel::submitEditProject,
                     onArchiveProject = viewModel::archiveProject,
                     onRestoreProject = viewModel::restoreProject,
+                    // Knowledge state (TH-04)
+                    knowledgeEntries = current.knowledgeEntries,
+                    selectedKnowledgeEntry = current.selectedKnowledgeEntry,
+                    knowledgeSearchQuery = current.knowledgeSearchQuery,
+                    knowledgeCategoryFilter = current.knowledgeCategoryFilter,
+                    isKnowledgeLoading = current.isKnowledgeLoading,
+                    createKnowledgeDialogOpen = current.createKnowledgeDialogOpen,
+                    createKnowledgeTitleInput = current.createKnowledgeTitleInput,
+                    createKnowledgeContentInput = current.createKnowledgeContentInput,
+                    createKnowledgeCategoryInput = current.createKnowledgeCategoryInput,
+                    createKnowledgeValidationError = current.createKnowledgeValidationError,
+                    isCreateKnowledgeSubmitting = current.isCreateKnowledgeSubmitting,
+                    editKnowledgeTitleInput = current.editKnowledgeTitleInput,
+                    editKnowledgeContentInput = current.editKnowledgeContentInput,
+                    editKnowledgeCategoryInput = current.editKnowledgeCategoryInput,
+                    editKnowledgeValidationError = current.editKnowledgeValidationError,
+                    isEditKnowledgeSubmitting = current.isEditKnowledgeSubmitting,
+                    deleteKnowledgeConfirmationTarget = current.deleteKnowledgeConfirmationTarget,
+                    isDeleteKnowledgeSubmitting = current.isDeleteKnowledgeSubmitting,
+                    // Knowledge handlers (TH-04)
+                    onOpenKnowledgeDirectory = viewModel::openKnowledgeDirectory,
+                    onOpenKnowledgeEntryView = viewModel::openKnowledgeEntryView,
+                    onOpenKnowledgeEntryEdit = viewModel::openKnowledgeEntryEdit,
+                    onKnowledgeSearchQueryChange = viewModel::setKnowledgeSearchQuery,
+                    onKnowledgeCategoryFilterChange = viewModel::setKnowledgeCategoryFilter,
+                    onOpenCreateKnowledgeDialog = viewModel::openCreateKnowledgeDialog,
+                    onDismissCreateKnowledgeDialog = viewModel::dismissCreateKnowledgeDialog,
+                    onCreateKnowledgeTitleChange = viewModel::updateCreateKnowledgeTitle,
+                    onCreateKnowledgeContentChange = viewModel::updateCreateKnowledgeContent,
+                    onCreateKnowledgeCategoryChange = viewModel::updateCreateKnowledgeCategory,
+                    onSubmitCreateKnowledge = viewModel::submitCreateKnowledgeEntry,
+                    onEditKnowledgeTitleChange = viewModel::updateEditKnowledgeTitle,
+                    onEditKnowledgeContentChange = viewModel::updateEditKnowledgeContent,
+                    onEditKnowledgeCategoryChange = viewModel::updateEditKnowledgeCategory,
+                    onSubmitEditKnowledge = viewModel::submitEditKnowledgeEntry,
+                    onConfirmDeleteKnowledge = viewModel::confirmDeleteKnowledgeEntry,
+                    onDismissDeleteKnowledgeDialog = viewModel::dismissDeleteKnowledgeDialog,
+                    onSubmitDeleteKnowledge = viewModel::submitDeleteKnowledgeEntry,
                 )
             }
 

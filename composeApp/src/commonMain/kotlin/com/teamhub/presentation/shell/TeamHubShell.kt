@@ -1,4 +1,4 @@
-﻿package com.teamhub.presentation.shell
+package com.teamhub.presentation.shell
 
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -46,6 +46,7 @@ fun TeamHubShell(
     onStartEditTeam: (Team) -> Unit,
     onNavigateHome: () -> Unit,
     onOpenProjectDirectory: () -> Unit,
+    onOpenKnowledgeDirectory: () -> Unit = {},
     onOpenCreateProjectDialog: () -> Unit,
     onOpenProjectOverview: (ProjectId) -> Unit = {},
     modifier: Modifier = Modifier,
@@ -81,6 +82,15 @@ fun TeamHubShell(
             )
         )
 
+        list.add(
+            StandardNavCommand(
+                id = "nav_knowledge_directory",
+                title = "Team Knowledge Base",
+                subtitle = "Browse team knowledge and runbooks",
+                category = CommandCategory.WORKSPACE,
+                action = onOpenKnowledgeDirectory,
+            )
+        )
         // 2. Active Projects
         projects.forEach { project ->
             list.add(
@@ -176,6 +186,7 @@ fun TeamHubShell(
                 selectedProject = selectedProject,
                 onNavigateHome = onNavigateHome,
                 onOpenProjectDirectory = onOpenProjectDirectory,
+                onOpenKnowledgeDirectory = onOpenKnowledgeDirectory,
                 onOpenCreateProjectDialog = onOpenCreateProjectDialog,
             )
 
