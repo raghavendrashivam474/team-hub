@@ -229,3 +229,111 @@ updateProject:
 UPDATE project_record
 SET name = ?, description = ?, updated_at_epoch_millis = ?, status = ?
 WHERE id = ? AND team_id = ?;
+
+
+CREATE TABLE knowledge_entry_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    team_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    category TEXT,
+    created_at_epoch_millis INTEGER NOT NULL,
+    updated_at_epoch_millis INTEGER NOT NULL,
+    FOREIGN KEY (team_id) REFERENCES team_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX knowledge_entry_record_team_updated
+    ON knowledge_entry_record(team_id, updated_at_epoch_millis DESC);
+
+CREATE INDEX knowledge_entry_record_team_category
+    ON knowledge_entry_record(team_id, category, updated_at_epoch_millis DESC);
+
+insertKnowledgeEntry:
+INSERT INTO knowledge_entry_record(
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+selectKnowledgeEntriesByTeam:
+SELECT
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM knowledge_entry_record
+WHERE team_id = ?
+ORDER BY updated_at_epoch_millis DESC;
+
+selectKnowledgeEntriesByTeamAndCategory:
+SELECT
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM knowledge_entry_record
+WHERE team_id = ? AND category = ?
+ORDER BY updated_at_epoch_millis DESC;
+
+selectKnowledgeEntryByIdAndTeam:
+SELECT
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM knowledge_entry_record
+WHERE id = ? AND team_id = ?;
+
+updateKnowledgeEntry:
+UPDATE knowledge_entry_record
+SET title = ?, content = ?, category = ?, updated_at_epoch_millis = ?
+WHERE id = ? AND team_id = ?;
+
+deleteKnowledgeEntryByIdAndTeam:
+DELETE FROM knowledge_entry_record
+WHERE id = ? AND team_id = ?;
+
+searchKnowledgeEntriesByTeam:
+SELECT
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM knowledge_entry_record
+WHERE team_id = :team_id AND (
+    LOWER(title) LIKE ('%' || LOWER(:query) || '%') OR
+    LOWER(content) LIKE ('%' || LOWER(:query) || '%')
+)
+ORDER BY updated_at_epoch_millis DESC;
+
+searchKnowledgeEntriesByTeamAndCategory:
+SELECT
+    id,
+    team_id,
+    title,
+    content,
+    category,
+    created_at_epoch_millis,
+    updated_at_epoch_millis
+FROM knowledge_entry_record
+WHERE team_id = :team_id AND category = :category AND (
+    LOWER(title) LIKE ('%' || LOWER(:query) || '%') OR
+    LOWER(content) LIKE ('%' || LOWER(:query) || '%')
+)
+ORDER BY updated_at_epoch_millis DESC;

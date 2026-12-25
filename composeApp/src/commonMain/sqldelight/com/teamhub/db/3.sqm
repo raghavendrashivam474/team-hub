@@ -1,0 +1,16 @@
+﻿CREATE TABLE knowledge_entry_record (
+    id TEXT NOT NULL PRIMARY KEY,
+    team_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    content TEXT NOT NULL,
+    category TEXT,
+    created_at_epoch_millis INTEGER NOT NULL,
+    updated_at_epoch_millis INTEGER NOT NULL,
+    FOREIGN KEY (team_id) REFERENCES team_record(id) ON DELETE RESTRICT
+);
+
+CREATE INDEX knowledge_entry_record_team_updated
+    ON knowledge_entry_record(team_id, updated_at_epoch_millis DESC);
+
+CREATE INDEX knowledge_entry_record_team_category
+    ON knowledge_entry_record(team_id, category, updated_at_epoch_millis DESC);

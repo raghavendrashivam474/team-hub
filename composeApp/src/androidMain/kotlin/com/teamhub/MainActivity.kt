@@ -7,6 +7,12 @@ import androidx.lifecycle.lifecycleScope
 import com.teamhub.adapters.persistence.AndroidDatabaseDriverFactory
 import com.teamhub.adapters.persistence.SqlDelightDraftRepository
 import com.teamhub.adapters.persistence.SqlDelightProjectRepository
+import com.teamhub.adapters.persistence.SqlDelightKnowledgeRepository
+import com.teamhub.application.CreateKnowledgeEntryUseCase
+import com.teamhub.application.DeleteKnowledgeEntryUseCase
+import com.teamhub.application.GetKnowledgeEntriesUseCase
+import com.teamhub.application.GetKnowledgeEntryByIdUseCase
+import com.teamhub.application.UpdateKnowledgeEntryUseCase
 import com.teamhub.adapters.persistence.SqlDelightSessionRepository
 import com.teamhub.adapters.persistence.SqlDelightTeamRepository
 import com.teamhub.adapters.system.SystemTimeProvider
@@ -44,6 +50,7 @@ class MainActivity : ComponentActivity() {
         val sessionRepository = SqlDelightSessionRepository(database)
         val draftRepository = SqlDelightDraftRepository(database)
         val projectRepository = SqlDelightProjectRepository(database)
+        val knowledgeRepository = SqlDelightKnowledgeRepository(database)
         val idGenerator = UuidIdGenerator()
         val timeProvider = SystemTimeProvider()
 
@@ -67,7 +74,11 @@ class MainActivity : ComponentActivity() {
         val updateProjectUseCase = UpdateProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
         val archiveProjectUseCase = ArchiveProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
         val restoreProjectUseCase = RestoreProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
-
+        val createKnowledgeEntryUseCase = CreateKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository, idGenerator, timeProvider)
+        val getKnowledgeEntriesUseCase = GetKnowledgeEntriesUseCase(sessionRepository, teamRepository, knowledgeRepository)
+        val getKnowledgeEntryByIdUseCase = GetKnowledgeEntryByIdUseCase(sessionRepository, teamRepository, knowledgeRepository)
+        val updateKnowledgeEntryUseCase = UpdateKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository, timeProvider)
+        val deleteKnowledgeEntryUseCase = DeleteKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository)
         viewModel = TeamHubViewModel(
             createTeamUseCase = createTeamUseCase,
             getCurrentTeamUseCase = getCurrentTeamUseCase,
@@ -88,6 +99,11 @@ class MainActivity : ComponentActivity() {
             updateProjectUseCase = updateProjectUseCase,
             archiveProjectUseCase = archiveProjectUseCase,
             restoreProjectUseCase = restoreProjectUseCase,
+            createKnowledgeEntryUseCase = createKnowledgeEntryUseCase,
+            getKnowledgeEntriesUseCase = getKnowledgeEntriesUseCase,
+            getKnowledgeEntryByIdUseCase = getKnowledgeEntryByIdUseCase,
+            updateKnowledgeEntryUseCase = updateKnowledgeEntryUseCase,
+            deleteKnowledgeEntryUseCase = deleteKnowledgeEntryUseCase,
             scope = lifecycleScope,
         )
 
@@ -103,3 +119,4 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+

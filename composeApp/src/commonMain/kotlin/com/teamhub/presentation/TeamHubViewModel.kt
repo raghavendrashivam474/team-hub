@@ -37,6 +37,20 @@ import com.teamhub.application.UpdateProjectResult
 import com.teamhub.application.UpdateProjectUseCase
 import com.teamhub.application.UpdateTeamResult
 import com.teamhub.application.UpdateTeamUseCase
+import com.teamhub.application.CreateKnowledgeEntryResult
+import com.teamhub.application.CreateKnowledgeEntryUseCase
+import com.teamhub.application.DeleteKnowledgeEntryResult
+import com.teamhub.application.DeleteKnowledgeEntryUseCase
+import com.teamhub.application.GetKnowledgeEntriesResult
+import com.teamhub.application.GetKnowledgeEntriesUseCase
+import com.teamhub.application.GetKnowledgeEntryByIdResult
+import com.teamhub.application.GetKnowledgeEntryByIdUseCase
+import com.teamhub.application.KnowledgeValidationError
+import com.teamhub.application.UpdateKnowledgeEntryResult
+import com.teamhub.application.UpdateKnowledgeEntryUseCase
+import com.teamhub.domain.KnowledgeCategory
+import com.teamhub.domain.KnowledgeEntry
+import com.teamhub.domain.KnowledgeEntryId
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftId
 import com.teamhub.domain.DraftType
@@ -78,6 +92,12 @@ class TeamHubViewModel(
     private val updateProjectUseCase: UpdateProjectUseCase,
     private val archiveProjectUseCase: ArchiveProjectUseCase,
     private val restoreProjectUseCase: RestoreProjectUseCase,
+    // TH-04 Knowledge Domain Use Cases
+    private val createKnowledgeEntryUseCase: CreateKnowledgeEntryUseCase,
+    private val getKnowledgeEntriesUseCase: GetKnowledgeEntriesUseCase,
+    private val getKnowledgeEntryByIdUseCase: GetKnowledgeEntryByIdUseCase,
+    private val updateKnowledgeEntryUseCase: UpdateKnowledgeEntryUseCase,
+    private val deleteKnowledgeEntryUseCase: DeleteKnowledgeEntryUseCase,
     private val scope: CoroutineScope,
     autosaveDebounceMillis: Long = 800L,
     autosavePeriodicMillis: Long = 30_000L,
@@ -749,6 +769,299 @@ class TeamHubViewModel(
                     refreshProjects(updated.projectFilterStatus)
                 }
                 else -> Unit
+            }
+        }
+    }
+
+    // =========================================================================
+    // TH-04 Team Knowledge & Continuity Handlers
+    // =========================================================================
+
+    fun openKnowledgeDirectory() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            workspaceRoute = WorkspaceRoute.KnowledgeDirectory,
+            selectedKnowledgeEntry = null,
+            createKnowledgeDialogOpen = false,
+            deleteKnowledgeConfirmationTarget = null,
+        )
+        refreshKnowledgeEntries(current.knowledgeSearchQuery, current.knowledgeCategoryFilter)
+    }
+
+    fun openKnowledgeEntryView(entryId: KnowledgeEntryId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        scope.launch {
+            when (val result = getKnowledgeEntryByIdUseCase.execute(entryId)) {
+                is GetKnowledgeEntryByIdResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        selectedKnowledgeEntry = result.entry,
+                        workspaceRoute = WorkspaceRoute.KnowledgeEntryView(entryId),
+                    )
+                }
+                else -> {
+                    openKnowledgeDirectory()
+                }
+            }
+        }
+    }
+
+    fun openKnowledgeEntryEdit(entryId: KnowledgeEntryId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        scope.launch {
+            when (val result = getKnowledgeEntryByIdUseCase.execute(entryId)) {
+                is GetKnowledgeEntryByIdResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        selectedKnowledgeEntry = result.entry,
+                        editKnowledgeTitleInput = result.entry.title.value,
+                        editKnowledgeContentInput = result.entry.content.value,
+                        editKnowledgeCategoryInput = result.entry.category,
+                        editKnowledgeValidationError = null,
+                        isEditKnowledgeSubmitting = false,
+                        workspaceRoute = WorkspaceRoute.KnowledgeEntryEdit(entryId),
+                    )
+                }
+                else -> {
+                    openKnowledgeDirectory()
+                }
+            }
+        }
+    }
+
+    fun setKnowledgeSearchQuery(query: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(knowledgeSearchQuery = query)
+        refreshKnowledgeEntries(query = query, category = current.knowledgeCategoryFilter)
+    }
+
+    fun setKnowledgeCategoryFilter(category: KnowledgeCategory?) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(knowledgeCategoryFilter = category)
+        refreshKnowledgeEntries(query = current.knowledgeSearchQuery, category = category)
+    }
+
+    fun openCreateKnowledgeDialog() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            createKnowledgeDialogOpen = true,
+            createKnowledgeTitleInput = "",
+            createKnowledgeContentInput = "",
+            createKnowledgeCategoryInput = current.knowledgeCategoryFilter,
+            createKnowledgeValidationError = null,
+            isCreateKnowledgeSubmitting = false,
+        )
+    }
+
+    fun dismissCreateKnowledgeDialog() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(createKnowledgeDialogOpen = false)
+    }
+
+    fun updateCreateKnowledgeTitle(title: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            createKnowledgeTitleInput = title,
+            createKnowledgeValidationError = null,
+        )
+    }
+
+    fun updateCreateKnowledgeContent(content: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            createKnowledgeContentInput = content,
+            createKnowledgeValidationError = null,
+        )
+    }
+
+    fun updateCreateKnowledgeCategory(category: KnowledgeCategory?) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(createKnowledgeCategoryInput = category)
+    }
+
+    fun submitCreateKnowledgeEntry() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        if (current.isCreateKnowledgeSubmitting) return
+
+        if (current.createKnowledgeTitleInput.trim().isEmpty()) {
+            _state.value = current.copy(createKnowledgeValidationError = "Title cannot be blank.")
+            return
+        }
+        if (current.createKnowledgeContentInput.trim().isEmpty()) {
+            _state.value = current.copy(createKnowledgeValidationError = "Content cannot be blank.")
+            return
+        }
+
+        _state.value = current.copy(isCreateKnowledgeSubmitting = true, createKnowledgeValidationError = null)
+        scope.launch {
+            when (val outcome = createKnowledgeEntryUseCase.execute(
+                rawTitle = current.createKnowledgeTitleInput,
+                rawContent = current.createKnowledgeContentInput,
+                category = current.createKnowledgeCategoryInput,
+            )) {
+                is CreateKnowledgeEntryResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        createKnowledgeDialogOpen = false,
+                        isCreateKnowledgeSubmitting = false,
+                        createKnowledgeTitleInput = "",
+                        createKnowledgeContentInput = "",
+                        selectedKnowledgeEntry = outcome.entry,
+                        workspaceRoute = WorkspaceRoute.KnowledgeEntryView(outcome.entry.id),
+                    )
+                    refreshKnowledgeEntries(updated.knowledgeSearchQuery, updated.knowledgeCategoryFilter)
+                }
+                is CreateKnowledgeEntryResult.ValidationError -> {
+                    val msg = when (outcome.error) {
+                        KnowledgeValidationError.BLANK_TITLE -> "Title cannot be blank."
+                        KnowledgeValidationError.TITLE_TOO_LONG -> "Title cannot exceed 120 characters."
+                        KnowledgeValidationError.BLANK_CONTENT -> "Content cannot be blank."
+                        KnowledgeValidationError.CONTENT_TOO_LONG -> "Content cannot exceed 20,000 characters."
+                    }
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isCreateKnowledgeSubmitting = false,
+                        createKnowledgeValidationError = msg,
+                    )
+                }
+                else -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isCreateKnowledgeSubmitting = false,
+                        createKnowledgeValidationError = "Failed to save entry.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun updateEditKnowledgeTitle(title: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            editKnowledgeTitleInput = title,
+            editKnowledgeValidationError = null,
+        )
+    }
+
+    fun updateEditKnowledgeContent(content: String) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(
+            editKnowledgeContentInput = content,
+            editKnowledgeValidationError = null,
+        )
+    }
+
+    fun updateEditKnowledgeCategory(category: KnowledgeCategory?) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(editKnowledgeCategoryInput = category)
+    }
+
+    fun submitEditKnowledgeEntry(entryId: KnowledgeEntryId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        if (current.isEditKnowledgeSubmitting) return
+
+        if (current.editKnowledgeTitleInput.trim().isEmpty()) {
+            _state.value = current.copy(editKnowledgeValidationError = "Title cannot be blank.")
+            return
+        }
+        if (current.editKnowledgeContentInput.trim().isEmpty()) {
+            _state.value = current.copy(editKnowledgeValidationError = "Content cannot be blank.")
+            return
+        }
+
+        _state.value = current.copy(isEditKnowledgeSubmitting = true, editKnowledgeValidationError = null)
+        scope.launch {
+            when (val outcome = updateKnowledgeEntryUseCase.execute(
+                entryId = entryId,
+                rawTitle = current.editKnowledgeTitleInput,
+                rawContent = current.editKnowledgeContentInput,
+                category = current.editKnowledgeCategoryInput,
+            )) {
+                is UpdateKnowledgeEntryResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isEditKnowledgeSubmitting = false,
+                        selectedKnowledgeEntry = outcome.entry,
+                        workspaceRoute = WorkspaceRoute.KnowledgeEntryView(entryId),
+                    )
+                    refreshKnowledgeEntries(updated.knowledgeSearchQuery, updated.knowledgeCategoryFilter)
+                }
+                is UpdateKnowledgeEntryResult.ValidationError -> {
+                    val msg = when (outcome.error) {
+                        KnowledgeValidationError.BLANK_TITLE -> "Title cannot be blank."
+                        KnowledgeValidationError.TITLE_TOO_LONG -> "Title cannot exceed 120 characters."
+                        KnowledgeValidationError.BLANK_CONTENT -> "Content cannot be blank."
+                        KnowledgeValidationError.CONTENT_TOO_LONG -> "Content cannot exceed 20,000 characters."
+                    }
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isEditKnowledgeSubmitting = false,
+                        editKnowledgeValidationError = msg,
+                    )
+                }
+                else -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        isEditKnowledgeSubmitting = false,
+                        editKnowledgeValidationError = "Failed to update entry.",
+                    )
+                }
+            }
+        }
+    }
+
+    fun confirmDeleteKnowledgeEntry(entry: KnowledgeEntry) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(deleteKnowledgeConfirmationTarget = entry)
+    }
+
+    fun dismissDeleteKnowledgeDialog() {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        _state.value = current.copy(deleteKnowledgeConfirmationTarget = null)
+    }
+
+    fun submitDeleteKnowledgeEntry(entryId: KnowledgeEntryId) {
+        val current = _state.value as? TeamHubState.Workspace ?: return
+        if (current.isDeleteKnowledgeSubmitting) return
+
+        _state.value = current.copy(isDeleteKnowledgeSubmitting = true)
+        scope.launch {
+            when (deleteKnowledgeEntryUseCase.execute(entryId)) {
+                is DeleteKnowledgeEntryResult.Success -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        deleteKnowledgeConfirmationTarget = null,
+                        isDeleteKnowledgeSubmitting = false,
+                        selectedKnowledgeEntry = null,
+                        workspaceRoute = WorkspaceRoute.KnowledgeDirectory,
+                    )
+                    refreshKnowledgeEntries(updated.knowledgeSearchQuery, updated.knowledgeCategoryFilter)
+                }
+                else -> {
+                    val updated = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = updated.copy(
+                        deleteKnowledgeConfirmationTarget = null,
+                        isDeleteKnowledgeSubmitting = false,
+                    )
+                }
+            }
+        }
+    }
+
+    private fun refreshKnowledgeEntries(query: String? = null, category: KnowledgeCategory? = null) {
+        scope.launch {
+            when (val outcome = getKnowledgeEntriesUseCase.execute(query = query, category = category)) {
+                is GetKnowledgeEntriesResult.Success -> {
+                    val current = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = current.copy(
+                        knowledgeEntries = outcome.entries,
+                        isKnowledgeLoading = false,
+                    )
+                }
+                else -> {
+                    val current = _state.value as? TeamHubState.Workspace ?: return@launch
+                    _state.value = current.copy(isKnowledgeLoading = false)
+                }
             }
         }
     }

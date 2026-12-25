@@ -35,19 +35,20 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.teamhub.domain.KnowledgeCategory
+import com.teamhub.domain.KnowledgeEntry
+import com.teamhub.domain.KnowledgeEntryId
 import com.teamhub.domain.Project
 import com.teamhub.domain.ProjectId
 import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
 import com.teamhub.presentation.WorkspaceRoute
-import com.teamhub.presentation.shell.TeamHubShell
 
 private data class PlannedDomain(val name: String, val plannedSprint: String)
 
 private val futureDomains = listOf(
     PlannedDomain("Collaboration", "Future"),
-    PlannedDomain("Knowledge", "Future"),
     PlannedDomain("Governance", "Future"),
     PlannedDomain("Finance", "Future"),
     PlannedDomain("Resources", "Future"),
@@ -60,6 +61,7 @@ fun TeamWorkspaceScreen(
     team: Team,
     availableTeams: List<Team>,
     workspaceRoute: WorkspaceRoute,
+    // Project state
     projects: List<Project>,
     selectedProject: Project?,
     projectFilterStatus: ProjectStatus,
@@ -73,6 +75,26 @@ fun TeamWorkspaceScreen(
     editProjectDescriptionInput: String,
     editProjectValidationError: String?,
     isEditProjectSubmitting: Boolean,
+    // Knowledge state
+    knowledgeEntries: List<KnowledgeEntry> = emptyList(),
+    selectedKnowledgeEntry: KnowledgeEntry? = null,
+    knowledgeSearchQuery: String = "",
+    knowledgeCategoryFilter: KnowledgeCategory? = null,
+    isKnowledgeLoading: Boolean = false,
+    createKnowledgeDialogOpen: Boolean = false,
+    createKnowledgeTitleInput: String = "",
+    createKnowledgeContentInput: String = "",
+    createKnowledgeCategoryInput: KnowledgeCategory? = null,
+    createKnowledgeValidationError: String? = null,
+    isCreateKnowledgeSubmitting: Boolean = false,
+    editKnowledgeTitleInput: String = "",
+    editKnowledgeContentInput: String = "",
+    editKnowledgeCategoryInput: KnowledgeCategory? = null,
+    editKnowledgeValidationError: String? = null,
+    isEditKnowledgeSubmitting: Boolean = false,
+    deleteKnowledgeConfirmationTarget: KnowledgeEntry? = null,
+    isDeleteKnowledgeSubmitting: Boolean = false,
+    // Team handlers
     onSwitchTeam: (TeamId) -> Unit,
     onOpenTeamSelection: () -> Unit,
     onCreateAnotherTeam: () -> Unit,
@@ -86,8 +108,9 @@ fun TeamWorkspaceScreen(
     onEditDescriptionChange: (String) -> Unit,
     onSubmitEdit: () -> Unit,
     onDismissEdit: () -> Unit,
-    // Project handlers
+    // Navigation handlers
     onNavigateHome: () -> Unit,
+    // Project handlers
     onOpenProjectDirectory: () -> Unit,
     onFilterProjects: (ProjectStatus) -> Unit,
     onOpenCreateProjectDialog: () -> Unit,
@@ -102,6 +125,25 @@ fun TeamWorkspaceScreen(
     onSubmitEditProject: (ProjectId) -> Unit,
     onArchiveProject: (ProjectId) -> Unit,
     onRestoreProject: (ProjectId) -> Unit,
+    // Knowledge handlers
+    onOpenKnowledgeDirectory: () -> Unit = {},
+    onOpenKnowledgeEntryView: (KnowledgeEntryId) -> Unit = {},
+    onOpenKnowledgeEntryEdit: (KnowledgeEntryId) -> Unit = {},
+    onKnowledgeSearchQueryChange: (String) -> Unit = {},
+    onKnowledgeCategoryFilterChange: (KnowledgeCategory?) -> Unit = {},
+    onOpenCreateKnowledgeDialog: () -> Unit = {},
+    onDismissCreateKnowledgeDialog: () -> Unit = {},
+    onCreateKnowledgeTitleChange: (String) -> Unit = {},
+    onCreateKnowledgeContentChange: (String) -> Unit = {},
+    onCreateKnowledgeCategoryChange: (KnowledgeCategory?) -> Unit = {},
+    onSubmitCreateKnowledge: () -> Unit = {},
+    onEditKnowledgeTitleChange: (String) -> Unit = {},
+    onEditKnowledgeContentChange: (String) -> Unit = {},
+    onEditKnowledgeCategoryChange: (KnowledgeCategory?) -> Unit = {},
+    onSubmitEditKnowledge: (KnowledgeEntryId) -> Unit = {},
+    onConfirmDeleteKnowledge: (KnowledgeEntry) -> Unit = {},
+    onDismissDeleteKnowledgeDialog: () -> Unit = {},
+    onSubmitDeleteKnowledge: (KnowledgeEntryId) -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     var teamMenuExpanded by remember { mutableStateOf(false) }
@@ -132,7 +174,6 @@ fun TeamWorkspaceScreen(
                         fontWeight = FontWeight.Bold,
                         color = MaterialTheme.colorScheme.primary,
                     )
-
                     // Team Switcher Dropdown
                     Box {
                         OutlinedButton(onClick = { teamMenuExpanded = true }) {
@@ -141,7 +182,6 @@ fun TeamWorkspaceScreen(
                                 fontWeight = FontWeight.SemiBold,
                             )
                         }
-
                         DropdownMenu(
                             expanded = teamMenuExpanded,
                             onDismissRequest = { teamMenuExpanded = false },
@@ -188,7 +228,6 @@ fun TeamWorkspaceScreen(
                     OutlinedButton(onClick = { onStartEditTeam(team) }) {
                         Text("Edit Team")
                     }
-
                     Surface(
                         shape = RoundedCornerShape(20.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -228,7 +267,6 @@ fun TeamWorkspaceScreen(
                                 style = MaterialTheme.typography.headlineMedium,
                                 fontWeight = FontWeight.Bold,
                             )
-
                             if (team.description != null) {
                                 Spacer(modifier = Modifier.height(4.dp))
                                 Text(
@@ -237,9 +275,7 @@ fun TeamWorkspaceScreen(
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
-
                             Spacer(modifier = Modifier.height(8.dp))
-
                             FlowRow(
                                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                                 verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -273,14 +309,18 @@ fun TeamWorkspaceScreen(
                                 fontWeight = FontWeight.Bold,
                             )
                             Text(
-                                text = "Manage work streams and team domains inside your persistent workspace.",
+                                text = "Manage work streams, projects, and team knowledge inside your persistent workspace.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-
-                        Button(onClick = onOpenProjectDirectory) {
-                            Text("Open Projects →")
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(onClick = onOpenKnowledgeDirectory) {
+                                Text("Knowledge Base →")
+                            }
+                            Button(onClick = onOpenProjectDirectory) {
+                                Text("Open Projects →")
+                            }
                         }
                     }
 
@@ -350,7 +390,37 @@ fun TeamWorkspaceScreen(
                             }
                         }
 
-                        // 3. Planned future domains
+                        // 3. Knowledge domain (ACTIVE in TH-04, Clickable)
+                        Card(
+                            onClick = onOpenKnowledgeDirectory,
+                            colors = CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f),
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.width(200.dp),
+                        ) {
+                            Column(modifier = Modifier.padding(14.dp)) {
+                                Text(
+                                    text = "Knowledge",
+                                    style = MaterialTheme.typography.titleSmall,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "ACTIVE (TH-04)",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.secondary,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                Text(
+                                    text = "Runbooks, decisions & institutional continuity.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            }
+                        }
+
+                        // 4. Planned future domains
                         futureDomains.forEach { domain ->
                             Box(
                                 modifier = Modifier
@@ -387,6 +457,7 @@ fun TeamWorkspaceScreen(
                     }
                 }
 
+                // Project Routes
                 is WorkspaceRoute.ProjectDirectory -> {
                     ProjectDirectoryView(
                         projects = projects,
@@ -398,7 +469,6 @@ fun TeamWorkspaceScreen(
                         onBackToHome = onNavigateHome,
                     )
                 }
-
                 is WorkspaceRoute.ProjectOverview -> {
                     if (selectedProject != null) {
                         ProjectOverviewView(
@@ -420,7 +490,6 @@ fun TeamWorkspaceScreen(
                         )
                     }
                 }
-
                 is WorkspaceRoute.ProjectEdit -> {
                     val targetId = (workspaceRoute as WorkspaceRoute.ProjectEdit).projectId
                     ProjectEditScreen(
@@ -432,6 +501,59 @@ fun TeamWorkspaceScreen(
                         onDescriptionChange = onEditProjectDescriptionChange,
                         onSubmit = { onSubmitEditProject(targetId) },
                         onCancel = { onOpenProjectOverview(targetId) },
+                    )
+                }
+
+                // Knowledge Routes (TH-04)
+                is WorkspaceRoute.KnowledgeDirectory -> {
+                    KnowledgeDirectoryView(
+                        entries = knowledgeEntries,
+                        searchQuery = knowledgeSearchQuery,
+                        selectedCategory = knowledgeCategoryFilter,
+                        isLoading = isKnowledgeLoading,
+                        onSearchQueryChange = onKnowledgeSearchQueryChange,
+                        onCategoryFilterChange = onKnowledgeCategoryFilterChange,
+                        onCreateClick = onOpenCreateKnowledgeDialog,
+                        onEntryClick = onOpenKnowledgeEntryView,
+                        onBackToHome = onNavigateHome,
+                    )
+                }
+                is WorkspaceRoute.KnowledgeEntryView -> {
+                    if (selectedKnowledgeEntry != null) {
+                        KnowledgeEntryDetailView(
+                            entry = selectedKnowledgeEntry,
+                            onEditClick = { onOpenKnowledgeEntryEdit(selectedKnowledgeEntry.id) },
+                            onDeleteClick = { onConfirmDeleteKnowledge(selectedKnowledgeEntry) },
+                            onBackToDirectory = onOpenKnowledgeDirectory,
+                        )
+                    } else {
+                        KnowledgeDirectoryView(
+                            entries = knowledgeEntries,
+                            searchQuery = knowledgeSearchQuery,
+                            selectedCategory = knowledgeCategoryFilter,
+                            isLoading = isKnowledgeLoading,
+                            onSearchQueryChange = onKnowledgeSearchQueryChange,
+                            onCategoryFilterChange = onKnowledgeCategoryFilterChange,
+                            onCreateClick = onOpenCreateKnowledgeDialog,
+                            onEntryClick = onOpenKnowledgeEntryView,
+                            onBackToHome = onNavigateHome,
+                        )
+                    }
+                }
+                is WorkspaceRoute.KnowledgeEntryEdit -> {
+                    val targetId = (workspaceRoute as WorkspaceRoute.KnowledgeEntryEdit).entryId
+                    KnowledgeEntryEditorDialog(
+                        title = editKnowledgeTitleInput,
+                        dialogTitle = "Edit Knowledge Entry",
+                        content = editKnowledgeContentInput,
+                        selectedCategory = editKnowledgeCategoryInput,
+                        validationError = editKnowledgeValidationError,
+                        isSubmitting = isEditKnowledgeSubmitting,
+                        onTitleChange = onEditKnowledgeTitleChange,
+                        onContentChange = onEditKnowledgeContentChange,
+                        onCategoryChange = onEditKnowledgeCategoryChange,
+                        onSubmit = { onSubmitEditKnowledge(targetId) },
+                        onDismiss = { onOpenKnowledgeEntryView(targetId) },
                     )
                 }
             }
@@ -464,6 +586,31 @@ fun TeamWorkspaceScreen(
             onDescriptionChange = onCreateProjectDescriptionChange,
             onSubmit = onSubmitCreateProject,
             onDismiss = onDismissCreateProjectDialog,
+        )
+    }
+
+    if (createKnowledgeDialogOpen) {
+        KnowledgeEntryEditorDialog(
+            title = createKnowledgeTitleInput,
+            dialogTitle = "Create Knowledge Entry",
+            content = createKnowledgeContentInput,
+            selectedCategory = createKnowledgeCategoryInput,
+            validationError = createKnowledgeValidationError,
+            isSubmitting = isCreateKnowledgeSubmitting,
+            onTitleChange = onCreateKnowledgeTitleChange,
+            onContentChange = onCreateKnowledgeContentChange,
+            onCategoryChange = onCreateKnowledgeCategoryChange,
+            onSubmit = onSubmitCreateKnowledge,
+            onDismiss = onDismissCreateKnowledgeDialog,
+        )
+    }
+
+    if (deleteKnowledgeConfirmationTarget != null) {
+        DeleteKnowledgeConfirmationDialog(
+            entry = deleteKnowledgeConfirmationTarget,
+            isSubmitting = isDeleteKnowledgeSubmitting,
+            onConfirm = { onSubmitDeleteKnowledge(deleteKnowledgeConfirmationTarget.id) },
+            onDismiss = onDismissDeleteKnowledgeDialog,
         )
     }
 }

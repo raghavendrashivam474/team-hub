@@ -9,6 +9,13 @@ import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.SessionState
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
+import com.teamhub.domain.KnowledgeCategory
+import com.teamhub.domain.KnowledgeContent
+import com.teamhub.domain.KnowledgeEntry
+import com.teamhub.domain.KnowledgeEntryId
+import com.teamhub.domain.KnowledgeTitle
+import com.teamhub.ports.KnowledgePersistenceException
+import com.teamhub.ports.KnowledgeRepository
 import com.teamhub.ports.DraftPersistenceException
 import com.teamhub.ports.DraftRepository
 import com.teamhub.ports.IdGenerator
@@ -171,12 +178,71 @@ class FakeIdGenerator(
     private val nextTeamId: String = "team-001",
     private val nextDraftId: String = "draft-001",
     private val nextProjectId: String = "project-001",
+    private val nextKnowledgeEntryId: String = "entry-001",
 ) : IdGenerator {
     override fun newTeamId(): TeamId = TeamId(nextTeamId)
     override fun newDraftId(): DraftId = DraftId(nextDraftId)
     override fun newProjectId(): ProjectId = ProjectId(nextProjectId)
+    override fun newKnowledgeEntryId(): KnowledgeEntryId = KnowledgeEntryId(nextKnowledgeEntryId)
 }
 
 class FakeTimeProvider(var fixedMillis: Long = 1_700_000_000_000L) : TimeProvider {
     override fun nowEpochMillis(): Long = fixedMillis
+}
+
+
+class FakeKnowledgeRepository : KnowledgeRepository {
+    val storedEntries = mutableListOf<KnowledgeEntry>()
+    var failureOnWrite: KnowledgePersistenceException? = null
+    var failureOnRead: KnowledgePersistenceException? = null
+
+    override suspend fun createEntry(entry: KnowledgeEntry) {
+        failureOnWrite?.let { throw it }
+        if (storedEntries.any { it.id == entry.id }) {
+            throw KnowledgePersistenceException("Knowledge entry '${entry.id.value}' already exists.")
+        }
+        storedEntries.add(entry)
+    }
+
+    override suspend fun getEntryById(teamId: TeamId, entryId: KnowledgeEntryId): KnowledgeEntry? {
+        failureOnRead?.let { throw it }
+        return storedEntries.firstOrNull { it.teamId == teamId && it.id == entryId }
+    }
+
+    override suspend fun getEntriesByTeam(teamId: TeamId, category: KnowledgeCategory?): List<KnowledgeEntry> {
+        failureOnRead?.let { throw it }
+        return storedEntries
+            .filter { it.teamId == teamId && (category == null || it.category == category) }
+            .sortedByDescending { it.updatedAtEpochMillis }
+    }
+
+    override suspend fun updateEntry(entry: KnowledgeEntry) {
+        failureOnWrite?.let { throw it }
+        val index = storedEntries.indexOfFirst { it.id == entry.id && it.teamId == entry.teamId }
+        if (index != -1) {
+            storedEntries[index] = entry
+        } else {
+            throw KnowledgePersistenceException("Cannot update knowledge entry '${entry.id.value}' under team '${entry.teamId.value}': not found.")
+        }
+    }
+
+    override suspend fun deleteEntry(teamId: TeamId, entryId: KnowledgeEntryId): Boolean {
+        failureOnWrite?.let { throw it }
+        val removed = storedEntries.removeAll { it.teamId == teamId && it.id == entryId }
+        return removed
+    }
+
+    override suspend fun searchEntries(teamId: TeamId, query: String, category: KnowledgeCategory?): List<KnowledgeEntry> {
+        failureOnRead?.let { throw it }
+        val normalizedQuery = query.trim().lowercase()
+        return storedEntries
+            .filter { entry ->
+                entry.teamId == teamId &&
+                    (category == null || entry.category == category) &&
+                    (normalizedQuery.isEmpty() ||
+                        entry.title.value.lowercase().contains(normalizedQuery) ||
+                        entry.content.value.lowercase().contains(normalizedQuery))
+            }
+            .sortedByDescending { it.updatedAtEpochMillis }
+    }
 }

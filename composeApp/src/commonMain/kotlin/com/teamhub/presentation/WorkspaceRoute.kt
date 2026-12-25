@@ -1,5 +1,6 @@
 ﻿package com.teamhub.presentation
 
+import com.teamhub.domain.KnowledgeEntryId
 import com.teamhub.domain.ProjectId
 
 /**
@@ -22,4 +23,13 @@ sealed interface WorkspaceRoute {
 
     /** Project Edit: Editing project name and description. */
     data class ProjectEdit(val projectId: ProjectId) : WorkspaceRoute
+
+    /** Knowledge Directory: Team-scoped knowledge entries with search and category filters. */
+    data object KnowledgeDirectory : WorkspaceRoute
+
+    /** Knowledge Entry View: Full read view of a single knowledge entry. */
+    data class KnowledgeEntryView(val entryId: KnowledgeEntryId) : WorkspaceRoute
+
+    /** Knowledge Entry Edit: Editing an existing knowledge entry's title, content, and category. */
+    data class KnowledgeEntryEdit(val entryId: KnowledgeEntryId) : WorkspaceRoute
 }
