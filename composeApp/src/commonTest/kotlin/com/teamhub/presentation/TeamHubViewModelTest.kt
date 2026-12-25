@@ -54,6 +54,14 @@ import com.teamhub.domain.ProjectName
 import com.teamhub.domain.ProjectStatus
 import com.teamhub.presentation.WorkspaceRoute
 import com.teamhub.testing.FakeProjectRepository
+import com.teamhub.application.CreateKnowledgeEntryUseCase
+import com.teamhub.application.DeleteKnowledgeEntryUseCase
+import com.teamhub.application.GetKnowledgeEntriesUseCase
+import com.teamhub.application.GetKnowledgeEntryByIdUseCase
+import com.teamhub.application.UpdateKnowledgeEntryUseCase
+import com.teamhub.domain.KnowledgeCategory
+import com.teamhub.domain.KnowledgeEntryId
+import com.teamhub.testing.FakeKnowledgeRepository
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class TeamHubViewModelTest {
@@ -78,13 +86,18 @@ class TeamHubViewModelTest {
     private val compareDraftUseCase = CompareDraftUseCase(teamRepository)
     private val purgeStaleDraftsUseCase = PurgeStaleDraftsUseCase(draftRepository, timeProvider)
     private val projectRepository = FakeProjectRepository()
+    private val knowledgeRepository = FakeKnowledgeRepository()
     private val createProjectUseCase = CreateProjectUseCase(sessionRepository, teamRepository, projectRepository, idGen, timeProvider)
     private val listProjectsUseCase = ListProjectsUseCase(sessionRepository, teamRepository, projectRepository)
     private val getProjectByIdUseCase = GetProjectByIdUseCase(sessionRepository, teamRepository, projectRepository)
     private val updateProjectUseCase = UpdateProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
     private val archiveProjectUseCase = ArchiveProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
     private val restoreProjectUseCase = RestoreProjectUseCase(sessionRepository, teamRepository, projectRepository, timeProvider)
-
+    private val createKnowledgeEntryUseCase = CreateKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository, idGen, timeProvider)
+    private val getKnowledgeEntriesUseCase = GetKnowledgeEntriesUseCase(sessionRepository, teamRepository, knowledgeRepository)
+    private val getKnowledgeEntryByIdUseCase = GetKnowledgeEntryByIdUseCase(sessionRepository, teamRepository, knowledgeRepository)
+    private val updateKnowledgeEntryUseCase = UpdateKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository, timeProvider)
+    private val deleteKnowledgeEntryUseCase = DeleteKnowledgeEntryUseCase(sessionRepository, teamRepository, knowledgeRepository)
     private fun createViewModel(testScope: TestScope): TeamHubViewModel {
         return TeamHubViewModel(
             createTeamUseCase = createTeamUseCase,
@@ -106,6 +119,11 @@ class TeamHubViewModelTest {
             updateProjectUseCase = updateProjectUseCase,
             archiveProjectUseCase = archiveProjectUseCase,
             restoreProjectUseCase = restoreProjectUseCase,
+            createKnowledgeEntryUseCase = createKnowledgeEntryUseCase,
+            getKnowledgeEntriesUseCase = getKnowledgeEntriesUseCase,
+            getKnowledgeEntryByIdUseCase = getKnowledgeEntryByIdUseCase,
+            updateKnowledgeEntryUseCase = updateKnowledgeEntryUseCase,
+            deleteKnowledgeEntryUseCase = deleteKnowledgeEntryUseCase,
             scope = testScope,
             autosaveDebounceMillis = 800L,
             autosavePeriodicMillis = 0L,
@@ -554,5 +572,105 @@ class TeamHubViewModelTest {
         testDispatcher.scheduler.advanceUntilIdle()
         val restoredState = assertIs<TeamHubState.Workspace>(vm.state.value)
         assertEquals(ProjectStatus.ACTIVE, restoredState.selectedProject?.status)
+    }
+
+    @Test
+    fun knowledgeLifecycleCreateReadUpdateDeleteAndSearchOperatesCleanlyInWorkspace() = runTest {
+        val testTeam = Team(
+            id = TeamId("team-kw-test"),
+            name = TeamName.from("Knowledge Squad")!!,
+            description = null,
+            createdAtEpochMillis = 1_000L,
+        )
+        teamRepository.storedTeams.add(testTeam)
+        sessionRepository.saveSession(
+            SessionState(
+                activeTeamId = testTeam.id,
+                lastDestination = NavigationDestination.WORKSPACE,
+                updatedAtEpochMillis = 1_000L,
+            )
+        )
+
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val scope = TestScope(testDispatcher)
+        val vm = createViewModel(scope)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        var ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertTrue(ws.knowledgeEntries.isEmpty())
+
+        // 1. Open Directory
+        vm.openKnowledgeDirectory()
+        testDispatcher.scheduler.advanceUntilIdle()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(WorkspaceRoute.KnowledgeDirectory, ws.workspaceRoute)
+
+        // 2. Open Create Dialog and validation check
+        vm.openCreateKnowledgeDialog()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertTrue(ws.createKnowledgeDialogOpen)
+
+        vm.submitCreateKnowledgeEntry()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals("Title cannot be blank.", ws.createKnowledgeValidationError)
+
+        // 3. Create Valid Entry
+        vm.updateCreateKnowledgeTitle("Hexagonal Standards")
+        vm.updateCreateKnowledgeContent("All ports and adapters must be strictly isolated from Compose.")
+        vm.updateCreateKnowledgeCategory(KnowledgeCategory.TECHNICAL)
+        vm.submitCreateKnowledgeEntry()
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(false, ws.createKnowledgeDialogOpen)
+        assertEquals(1, ws.knowledgeEntries.size)
+        val created = ws.knowledgeEntries.single()
+        assertEquals("Hexagonal Standards", created.title.value)
+        assertEquals(KnowledgeCategory.TECHNICAL, created.category)
+        assertEquals(WorkspaceRoute.KnowledgeEntryView(created.id), ws.workspaceRoute)
+        assertEquals(created, ws.selectedKnowledgeEntry)
+
+        // 4. Update Entry
+        vm.openKnowledgeEntryEdit(created.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(WorkspaceRoute.KnowledgeEntryEdit(created.id), ws.workspaceRoute)
+        assertEquals("Hexagonal Standards", ws.editKnowledgeTitleInput)
+
+        vm.updateEditKnowledgeTitle("Hexagonal Architecture Standards")
+        vm.updateEditKnowledgeCategory(KnowledgeCategory.DECISION)
+        vm.submitEditKnowledgeEntry(created.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals("Hexagonal Architecture Standards", ws.selectedKnowledgeEntry?.title?.value)
+        assertEquals(KnowledgeCategory.DECISION, ws.selectedKnowledgeEntry?.category)
+
+        // 5. Search and Filter
+        vm.setKnowledgeSearchQuery("Architecture")
+        testDispatcher.scheduler.advanceUntilIdle()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(1, ws.knowledgeEntries.size)
+
+        vm.setKnowledgeSearchQuery("NonExistentTopic")
+        testDispatcher.scheduler.advanceUntilIdle()
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(0, ws.knowledgeEntries.size)
+
+        vm.setKnowledgeSearchQuery("")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        // 6. Delete Entry with Confirmation Dialog
+        vm.confirmDeleteKnowledgeEntry(created)
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertEquals(created, ws.deleteKnowledgeConfirmationTarget)
+
+        vm.submitDeleteKnowledgeEntry(created.id)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        ws = assertIs<TeamHubState.Workspace>(vm.state.value)
+        assertNull(ws.deleteKnowledgeConfirmationTarget)
+        assertEquals(0, ws.knowledgeEntries.size)
+        assertEquals(WorkspaceRoute.KnowledgeDirectory, ws.workspaceRoute)
     }
 }
