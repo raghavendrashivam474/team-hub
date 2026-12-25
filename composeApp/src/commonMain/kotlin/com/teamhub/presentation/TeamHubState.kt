@@ -3,8 +3,9 @@
 import com.teamhub.domain.Draft
 import com.teamhub.domain.DraftComparison
 import com.teamhub.domain.DraftId
+import com.teamhub.domain.KnowledgeCategory
+import com.teamhub.domain.KnowledgeEntry
 import com.teamhub.domain.Project
-import com.teamhub.domain.ProjectId
 import com.teamhub.domain.ProjectStatus
 import com.teamhub.domain.Team
 import com.teamhub.domain.TeamId
@@ -14,6 +15,7 @@ import com.teamhub.domain.TeamId
  */
 sealed interface TeamHubState {
     data object Loading : TeamHubState
+
     data object Welcome : TeamHubState
 
     data class CreateTeam(
@@ -69,6 +71,26 @@ sealed interface TeamHubState {
         val editProjectValidationError: String? = null,
         val isEditProjectSubmitting: Boolean = false,
         val projectActionMessage: String? = null,
+        // TH-04 Team Knowledge & Continuity Foundation
+        val knowledgeEntries: List<KnowledgeEntry> = emptyList(),
+        val selectedKnowledgeEntry: KnowledgeEntry? = null,
+        val knowledgeSearchQuery: String = "",
+        val knowledgeCategoryFilter: KnowledgeCategory? = null,
+        val isKnowledgeLoading: Boolean = false,
+        val createKnowledgeDialogOpen: Boolean = false,
+        val createKnowledgeTitleInput: String = "",
+        val createKnowledgeContentInput: String = "",
+        val createKnowledgeCategoryInput: KnowledgeCategory? = null,
+        val createKnowledgeValidationError: String? = null,
+        val isCreateKnowledgeSubmitting: Boolean = false,
+        val editKnowledgeTitleInput: String = "",
+        val editKnowledgeContentInput: String = "",
+        val editKnowledgeCategoryInput: KnowledgeCategory? = null,
+        val editKnowledgeValidationError: String? = null,
+        val isEditKnowledgeSubmitting: Boolean = false,
+        val deleteKnowledgeConfirmationTarget: KnowledgeEntry? = null,
+        val isDeleteKnowledgeSubmitting: Boolean = false,
+        val knowledgeActionMessage: String? = null,
     ) : TeamHubState
 
     data class Error(val message: String) : TeamHubState
